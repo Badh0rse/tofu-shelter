@@ -536,3 +536,5 @@ button:focus{outline:none}
 .res.worn > .fig { filter: saturate(.4) brightness(.78); }
 .res.sick > .fig { filter: saturate(.55) sepia(.35) hue-rotate(40deg) brightness(.85); }
 .room.dark { filter: brightness(.55) saturate(.6); }
+
+.endtx{white-space:pre-line}

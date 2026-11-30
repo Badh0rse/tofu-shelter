@@ -23,7 +23,7 @@
     const t = T(S); if (!t.pend || !t.pend.length || t.known) return;
     if (S.day - (t.lastShow ?? -99) < 18) return;
     const k = t.pend.shift(); t.clues.push(k); t.lastShow = S.day;
-    S.queue.push({ k: 'note', p: { title: CLUE[k].t, text: `${CLUE[k].x}\n\n(${t.clues.length} of 3 pieces.)`, art: { u: 'card_quest' } } });
+    S.queue.push({ k: 'note', p: { title: CLUE[k].t, text: `${CLUE[k].x}\n\n(${Math.min(3, t.clues.length)} of 3 pieces.)`, art: { u: 'card_quest' } } });
   };
   const pace = S => {
     const t = T(S); if (t.known) return;

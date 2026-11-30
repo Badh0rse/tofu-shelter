@@ -188,7 +188,8 @@
     E.uniqueName(S, p);
     if (S.day > 1) {
       S.bioUsed = S.bioUsed || [];
-      const free = BIOS.map((b, i) => i).filter(i => !S.bioUsed.includes(i));
+      let free = BIOS.map((b, i) => i).filter(i => !S.bioUsed.includes(i));
+      if (!free.length) free = BIOS.map((b, i) => i).filter(i => !S.people.some(o => o.alive && o.bio === i) && !(S.memorial || []).slice(-15).some(m => S.people.some(o => !o.alive && o.bio === i && `${o.name} ${o.last}` === m.name)));
       if (free.length) { p.bio = pick(free); S.bioUsed.push(p.bio); p.cbDay = S.day + 3 + Math.floor(Math.random() * 6); }
     }
     return p;
@@ -206,7 +207,7 @@
   // ===== 3. Repetition: one-off moments happen once, the door gets knocked on less, and the same card never comes back within days
   const ONCE = ['bitten', 'letters', 'sprout', 'mercenary', 'hum', 'polaroid', 'knocks', 'headcount', 'wallname', 'sleepwalk'];
   const DOOR = ['gatecomer', 'signal', 'refugees', 'bitten', 'mercenary', 'found_survivors'];
-  const GAP = { goodnight: 9, birthday: 10, theft: 14, rainstop: 30, questmsg: 20, streak: 25, drone: 12, caravan: 8, toll: 10, cult: 18, hoarder: 16, scent: 6 };
+  const GAP = { goodnight: 9, birthday: 10, theft: 14, rainstop: 999, questmsg: 20, streak: 25, drone: 12, caravan: 8, toll: 10, cult: 18, hoarder: 16, scent: 6 };
   const GN = ['Somebody made a real stew, somebody found a guitar, and for an hour nobody counted anything.', 'Someone found a deck of cards. The arguments were about cards.', 'Someone put on a cassette of a ball game from twenty years ago. People cheered for a team that no longer exists.', 'Somebody started telling ghost stories, and they were so bad, so unlike anything outside, that everybody laughed until they cried.', 'Two people danced in the corridor to nobody singing. Then four. Then everyone, badly.', 'Somebody taught the shelter a clapping game from their school. You played it until the candles went out.'];
   E.evOk = (S, k) => {
     const m = S.evLast || {}, n = S.evN || {};
@@ -596,7 +597,7 @@
     const lie = Math.random() < .2 ? pick(['medic', 'sharpshooter', 'bruiser'].filter(c => c !== cls)) : null;
     const bag = []; const n = 1 + (Math.random() < .45 ? 1 : 0);
     while (bag.length < n) { const b = pick(BAG); if (!bag.some(y => y[0] === b[0])) bag.push(b); }
-    p.who = { sprite, name: sprite[0].toUpperCase() + sprite.slice(1), cls, lie, from: pick(FROM), out: pick(OUT), bag: bag.map(b => [b[0], b[1], b[2], b[0] === 'rounds' ? 10 + E.d10() * 3 : b[0] === 'scrap' ? 4 + E.d10() : 2 + Math.ceil(E.d10() / 2)]), gun: Math.random() < .25, photo: Math.random() < .5 };
+    p.who = { sprite, name: (() => { const n0 = sprite[0].toUpperCase() + sprite.slice(1), t = E.takenNames ? E.takenNames(S) : new Set(); if (!t.has(n0)) return n0; const tmp = { name: n0, he: (globalThis.GEN.people[sprite] || 'she'), last: '' }; if (E.uniqueName) E.uniqueName(S, tmp); return tmp.name; })(), cls, lie, from: pick(FROM), out: pick(OUT), bag: bag.map(b => [b[0], b[1], b[2], b[0] === 'rounds' ? 10 + E.d10() * 3 : b[0] === 'scrap' ? 4 + E.d10() : 2 + Math.ceil(E.d10() / 2)]), gun: Math.random() < .25, photo: Math.random() < .5 };
     p.asked = []; p.ans = {}; p.step = 0;
     return p.who;
   };
@@ -1753,12 +1754,12 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
   const he = x => (x && x.he === 'he' ? 'he' : 'she'), He = x => (x && x.he === 'he' ? 'He' : 'She'), him = x => (x && x.he === 'he' ? 'him' : 'her');
   vary('found_survivors', [
     'The team found people holed up, scared and armed. One of them asks to come along.',
-    'Behind a false wall in the stockroom: a woman who has been living on ketchup packets for a month. She asks, very politely, if she can come with you.',
+    'Behind a false wall in the stockroom: someone who has been living on ketchup packets for a month. They ask, very politely, if they can come with you.',
     'Someone on a rooftop waved a white towel until the team looked up. They have a rope, a crossbow and nobody left.',
-    'A man was locked in a walk-in freezer, from the outside. He says he will explain on the way, if they take him.',
-    'A teenager followed the team for six blocks before they noticed. When they did, she held up both hands and said "I can carry things."',
+    'Someone was locked in a walk-in freezer, from the outside. They say they will explain on the way, if the team takes them.',
+    'Somebody followed the team for six blocks before they noticed. When they did, the stranger held up both hands and said "I can carry things."',
     'In the back of a bus, under the seats: a survivor with a broken arm and a lot of ammunition. "Fair trade?"',
-    'An old man in a deckchair on a car roof, reading, a shotgun across his knees. "Took you long enough," he says.',
+    'Someone in a deckchair on a car roof, reading, a shotgun across their knees. "Took you long enough," they say.',
   ]);
   vary('caravan', [
     'A caravan stops at the hatch. Food for rounds, no questions.',
@@ -2731,4 +2732,136 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
     const r0 = f.round;
     for (let n = 0; n < 60; n++) { if (!S.quest || S.quest.fight !== f || f.round !== r0 || !f.foes.some(x => x.hp > 0)) break; B.questStep(S); }
   };
+})();
+
+// ---------- Critic round 14 fixes (2026-11-30, invented for DB's review from an outside harsh reviewer):
+// the infection meter warns you, the year keeps pressing after Day 50, deaths get cards in the right order,
+// laws hold, warnings are honest, and the end of the year lands harder.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const home = S => E.home(S).filter(p => p.alive && !p.sealed && !p.damned);
+  const rname = r => (D.ROOMS[r.type] || {}).name || 'room';
+
+  // --- 1. honest choices: useless antibiotics are greyed out, and a sealed hatch stays sealed
+  const LETIN = /^(Let (them|him|her) in|Bring them home|Tell them to come|Take (them|him|her) in|Open the hatch)/;
+  const LETK = ['signal', 'gatecomer', 'checkpoint', 'kept'];
+  const cur0 = E.current;
+  E.current = S => {
+    const c = cur0(S); if (!c || !Array.isArray(c.choices)) return c;
+    try {
+      let ch = c.choices.map(t => { t = String(t); if (t[0] !== '~' && /will not help/.test(t)) return '~' + t; return t; });
+      if (E.lawOn && E.lawOn(S, 'sealed') && LETK.includes(c.key)) ch = ch.map(t => (t[0] !== '~' && LETIN.test(t) ? `~${t} (the law says the hatch stays shut)` : t));
+      if (ch.every(t => t[0] === '~')) ch[ch.length - 1] = ch[ch.length - 1].slice(1);
+      c.choices = ch;
+    } catch (e) { }
+    return c;
+  };
+
+  // --- 2. the infection meter speaks up at 24 and 28
+  EV.dmdwarn = {
+    view: (S, p) => {
+      const x = S.people.find(o => o.id === p.id && o.alive); if (!x) return { title: 'Too late', text: 'It does not matter now.', art: {}, choices: ['Understood'] };
+      const q = S.rooms.find(r => r.type === 'quarantine'), can = q && E.seal && E.sealed(S).length < E.cells(S) && !x.sealed; p.can = !!can;
+      return { title: `${x.name} is at ${x.dmd} of 32`, text: `The black in ${x.name}'s veins is past the wrists now. At 32, the roll is made, and nobody comes back from a bad roll.\n\nEvery soaking in the black rain, every bite and every strange meal adds to it. Keep ${x.name} off runs and out of the rain.${can ? ' A Quarantine cell keeps everyone else safe if it happens.' : ''}`, art: { p: x.sprite }, choices: can ? ['Keep watching', `Seal ${x.name} in Quarantine now`] : ['Keep watching'] };
+    },
+    pick: (S, p, i) => { if (i !== 1 || !p.can) return; const x = S.people.find(o => o.id === p.id && o.alive); if (x && E.seal(S, x)) E.log(S, `${x.name} walked into the Quarantine cell without being asked twice.`, 'bad'); },
+  };
+  const dmdCheck = S => {
+    E.humans(S).filter(p => p.alive && !p.damned && !p.away).forEach(p => {
+      const w = p.dmdW || 0;
+      if (p.dmd >= 28 && w < 28) { p.dmdW = 28; S.queue.push({ k: 'dmdwarn', p: { id: p.id } }); }
+      else if (p.dmd >= 24 && w < 24) { p.dmdW = 24; E.log(S, `${p.name}'s infection is at ${p.dmd} of 32. Keep ${p.he === 'he' ? 'him' : 'her'} out of the rain.`, 'bad'); }
+      else if (p.dmd < 20 && w) p.dmdW = 0;
+    });
+  };
+
+  // --- 3. the year keeps pressing: spoilage, the cold months, debris near the end
+  const fb0 = E.fuelBurn;
+  E.fuelBurn = S => { const b = fb0(S); return b && S.day >= 150 && S.day < 250 ? b + 1 : b; };
+  const out0 = E.outputOf;
+  E.outputOf = (S, r, bo) => {
+    let v = out0(S, r, bo);
+    if (S.day >= 150 && S.day < 250 && r.type === 'grow') v *= .85;
+    if (S.tiredDay === S.day) v *= .8;
+    return Math.round(v * 10) / 10;
+  };
+  const season = S => {
+    if (S.day === 150) S.queue.push({ k: 'note', p: { title: 'The cold months', text: 'The rain turned to black sleet overnight. The Generator has to work harder to keep the lamps and the heaters going, and the Grow Beds slow down under the cold.\n\nFor the next hundred days, every powered shelter burns 1 more fuel a day, and the Grow Beds make less.', art: {} } });
+    if (S.day === 250) S.queue.push({ k: 'note', p: { title: 'The thaw', text: 'The sleet went back to rain. Somebody cried about it, which made everybody else laugh, which made them cry harder. The heaters are off. The Grow Beds are back to full.', art: {} } });
+    if (S.day === 300) S.queue.push({ k: 'note', p: { title: 'Things falling', text: 'The first piece of the 11th Hour came down last night: not the thing itself, just a shard of its shadow, a burning stone the size of a car two streets over. The whole shelter felt it.\n\nFrom now on, debris comes down. The top level takes it first.', art: {} } });
+    const food = S.res.food, need = Math.max(1, E.needs(S).food), keep = Math.max(60, need * 30);
+    if (food > keep) { const cold = S.rooms.some(r => r.type === 'cold'), lost = Math.round((food - keep) * (cold ? .02 : .05) * 10) / 10; S.res.food = Math.round((food - lost) * 10) / 10; S.rotWeek = (S.rotWeek || 0) + lost; }
+    if (S.day % 7 === 0 && (S.rotWeek || 0) >= 5) { E.log(S, `${Math.round(S.rotWeek)} food spoiled in the stores this week. There is more than anyone can eat before it turns.${S.rooms.some(r => r.type === 'cold') ? '' : ' A Cold Room would slow it down.'}`, 'bad'); S.rotWeek = 0; }
+    if (S.day >= 300 && S.day < 365 && Math.random() < .14) {
+      const top = Math.min(...S.rooms.map(r => r.row)), rs = S.rooms.filter(r => r.row === top && r.type !== 'gate' && !r.broken);
+      if (rs.length) {
+        const r = pick(rs); r.broken = true; const ws = E.workers(S, r); let hurt = '';
+        if (ws.length && Math.random() < .5) { const w = pick(ws); w.hp = Math.max(1, w.hp - 4); hurt = ` ${w.name} was under it when the ceiling came in, and got out bleeding.`; }
+        E.log(S, `Debris hit the surface right over the ${rname(r)}. It is broken.${hurt}`, 'bad');
+      }
+    }
+  };
+
+  // --- 4. "Double the watch" costs a day of work
+  if (EV.threat) {
+    const tp = EV.threat.pick, tv = EV.threat.view;
+    EV.threat.view = (S, p) => { const v = tv(S, p); try { v.choices = v.choices.map(t => (/^Double the watch/.test(t) ? 'Double the watch tonight. Everyone sleeps in their boots (tomorrow\'s work at 80%)' : t)); if (S.threat && S.threat.under) v.text += '\n\nThe dogs keep putting their noses to the floor of the lowest level.'; } catch (e) { } return v; };
+    EV.threat.pick = (S, p, i) => { if (i === 0) S.tiredDay = S.day + 1; return tp(S, p, i); };
+  }
+
+  // --- 5. names: strangers and dogs never share a name with anyone, living or dead
+  E.takenNames = S => { const t = new Set(); S.people.forEach(o => t.add(o.name)); (S.memorial || []).forEach(m => t.add(String(m.name).split(' ')[0])); if (E.dogs) E.dogs(S).forEach(d => t.add(d.name)); if (E.kids) E.kids(S).forEach(k => t.add(k.name)); return t; };
+
+  // --- 6. after the night: deaths get cards, bodies come last, the murder case closes, the strike counts
+  const SAFE = /Gate|holding|Lost at|Bled out|Killed by|meter filled|Turned|Shot at 32|Executed|Exiled|Went with Q\.U\.E\.S\.T/;
+  const DOGWHY = ['Died between its person and the thing trying to kill them.', 'Stood its ground at the door. It did not move back an inch.', 'Went for the throat of something three times its size.', 'Took the bite meant for its person.', 'Never stopped barking. Not until the end.'];
+  const ed = E.endDay;
+  E.endDay = S => {
+    const m0 = (S.memorial || []).length;
+    const r = ed(S);
+    try {
+      const fresh = (S.memorial || []).slice(m0);
+      // dogs don't all die the same way
+      fresh.filter(m => m.dog && /^Died between its person/.test(m.why)).forEach(m => { S.dogWhy = (S.dogWhy || 0) + 1; m.why = DOGWHY[S.dogWhy % DOGWHY.length]; });
+      // a quiet death still gets a card
+      if (fresh.length && fresh.length < 3) {
+        let n = 0;
+        fresh.forEach(m => {
+          if (m.dog || n >= 2 || SAFE.test(m.why || '')) return;
+          const first = String(m.name).split(' ')[0];
+          if (S.queue.some(q => JSON.stringify(q.p || {}).includes(first))) return;
+          n++; S.queue.push({ k: 'note', p: { title: m.name, text: `${String(m.why || 'Gone.').replace(/\.?$/, '.')}\n\n${m.ep || ''}`.trim(), art: { p: m.sprite } } });
+        });
+      }
+      // the body card comes after the card that explains the death
+      const bodies = S.queue.filter(q => q.k === 'body'); if (bodies.length) { S.queue = S.queue.filter(q => q.k !== 'body').concat(bodies); }
+      if (S.over) return r;
+      // the killer is dead: the nights go quiet
+      const c = S.murder;
+      if (c && !c.done) { const k = S.people.find(o => o.id === c.id); if (k && !k.alive) { c.done = 1; S.murderDone = 1; S.queue.push({ k: 'note', p: { title: 'The nights went quiet', text: `Nobody has been hurt in the dark since ${k.name} died. Nobody says it out loud. Somebody took ${k.name}'s name off the wall of the dead and wrote it again, smaller, at the very bottom, apart from the others.`, art: {} } }); } }
+      dmdCheck(S); season(S);
+      if (S.threat && !S.threat.underTold && S.threat.groups && !S.threat.groups.includes('human') && !S.threat.groups.includes('machine') && S.rooms.some(x => x.row >= 2) && S.day > 25) { S.threat.underTold = 1; S.threat.under = Math.random() < .5 ? 1 : 0; }
+    } catch (e) { }
+    return r;
+  };
+  // Q.U.E.S.T. taking someone counts on the end screen
+  ['q_take'].forEach(k => { const ev = EV[k]; if (!ev || !ev.pick) return; const p0 = ev.pick; ev.pick = (S, p, i, E2) => { const before = S.people.filter(o => o.alive).length; const res = p0(S, p, i, E2); if (S.people.filter(o => o.alive).length < before) S.stat.quest = (S.stat.quest || 0) + 1; return res; }; });
+})();
+
+// --- every ending closes with who was there at the end, and who wasn't
+(function () {
+  const E = globalThis.ShelterEngine; if (!E.END) return;
+  const list = a => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0] || '');
+  const epi = S => {
+    const alive = E.humans(S).filter(p => p.alive), dead = (S.memorial || []).filter(m => !m.dog), first = dead[0], last = dead[dead.length - 1];
+    const L = E.leader && E.leader(S), oldest = alive.slice().sort((a, b) => (a.joined || 0) - (b.joined || 0))[0];
+    const parts = [];
+    parts.push(`${alive.length} of you were still breathing on the last day. ${dead.length} names were on the wall.`);
+    if (first) parts.push(`The first name on it was ${first.name.split(' ')[0]}, on Day ${first.day}. ${last && last !== first ? `The last was ${last.name.split(' ')[0]}, on Day ${last.day}.` : ''}`.trim());
+    if (oldest) parts.push(`${oldest.name} had been there since Day ${oldest.joined || 1}, and was the one who turned the lamps off.`);
+    if (L) parts.push(`${L.name} wrote the last line in the log: ${S.day >= 365 ? '"Day 365. We are still counting."' : `"Day ${S.day}. Nobody left to read this."`}`);
+    return parts.join(' ');
+  };
+  Object.values(E.END).forEach(e => { const x0 = e.x; e.x = S => `${x0(S)}\n\n${epi(S)}`; });
 })();

@@ -71,7 +71,7 @@
     easy: { n: 'Easy', yield: .78, raid: 1.6, raidB: 3.0, foe: -1, down: 3, hang: 5, start: 2, score: .6, x: 'More food, smaller raids, the downed usually live.' },
     normal: { n: 'Normal', yield: .65, raid: 1.8, raidB: 2.8, foe: 0, down: 4, hang: 7, start: 1.15, score: 1, x: 'The intended game. Grim, but a careful leader can last the year.' },
     hard: { n: 'Hard', yield: .56, raid: 2.2, raidB: 3.8, foe: 0, down: 4, hang: 8, start: 1.1, score: 1.5, x: 'Leaner harvests, more raids, and the downed mostly stay down.' },
-    nightmare: { n: 'Nightmare', yield: .47, raid: 2.7, raidB: 4.6, foe: 0, down: 6, hang: 9, start: .85, score: 2.5, x: 'Fewer supplies, harder raids, and almost nobody gets back up.' },
+    nightmare: { n: 'Nightmare', yield: .42, raid: 3, raidB: 5, foe: 0, down: 6, hang: 9, start: .85, score: 2.5, x: 'Fewer supplies, harder raids, and almost nobody gets back up.' },
   };
   E.dif = S => E.DIFF[(S && S.diff) || 'normal'] || E.DIFF.normal;
   E.roomFor = S => humans(S).length < E.MAXADULT;
@@ -754,7 +754,7 @@
     const foes = E.pickFoes(groups, L, budget, 10);
     if (!foes.length) return;
     let fights = [], rest = foes, breached = false;
-    const tunnel = S.day > 25 && S.rooms.some(r => r.row >= 2) && !groups.includes('machine') && Math.random() < .18;
+    const tunnel = S.day > 25 && S.rooms.some(r => r.row >= 2) && !groups.includes('machine') && !groups.includes('human') && (S.threat && S.threat.underTold ? !!S.threat.under : Math.random() < .18);
     if (guards.length && !tunnel && foes.length <= 2 && guards.length >= 2) { const f = E.fight(S, guards, foes, { where: 'the Gate' }); S.stat.raids++; push(S, 'raid', { kind: 'Scouts at the Gate. The watch handled it.', foes: foes.map(x => ({ n: x.n, art: x.art })), fights: [f], breached: false, broke: 0 }); return; }
     if (guards.length && !tunnel) { // you fight this one yourself in the morning
       if (S.gateBonus) guards.forEach(p => { p.xp += 1; });

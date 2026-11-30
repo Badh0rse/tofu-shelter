@@ -10,7 +10,7 @@
   E.dogOf = (S, p) => E.dogs(S).find(d => d.owner === p.id && d.alive);
   E.dogFood = S => (E.lawOn(S, 'forage') ? 0 : E.dogs(S).filter(d => d.alive).length * .5);
   E.newDog = (S, o = {}) => {
-    const b = o.breed ? BREEDS.find(x => x[0] === o.breed) : pick(BREEDS), taken = new Set(E.dogs(S).map(d => d.name)), free = NAMES.filter(n => !taken.has(n));
+    const b = o.breed ? BREEDS.find(x => x[0] === o.breed) : pick(BREEDS), taken = E.takenNames ? E.takenNames(S) : new Set(E.dogs(S).map(d => d.name)), free = NAMES.filter(n => !taken.has(n));
     const d = { id: S.nextId++, name: o.name || pick(free.length ? free : NAMES), breed: b[0], sex: o.sex || (Math.random() < .5 ? 'm' : 'f'), born: o.born ?? S.day - R(200, 900), hp: b[1], max: b[1], bite: b[2], owner: null, alive: true, kills: 0 };
     E.dogs(S).push(d); return d;
   };
