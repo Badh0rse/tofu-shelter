@@ -1260,7 +1260,7 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
     },
   };
   EV.crime_again = {
-    view: (S, p) => { const c = S.murder; return { title: p.lived ? `Someone went for ${p.v}` : `${p.v} is dead`, text: p.lived ? `${p.v} woke up with hands around ${'their'} throat in the dark and fought, and screamed, and whoever it was ran. ${p.v} is hurt but alive, and has a scratch-mark story to tell.${p.cleared ? `\n\nWhoever it was had both hands free, so it was not ${p.cleared}, who sleeps with a cast.` : ''}\n\n${c ? susTxt(S, c) : ''}` : `${p.v} was found in the morning in the corridor, and nobody can call this one an accident. ${c && c.n > 2 ? 'That makes ' + c.n + '.' : 'There is a killer down here, and everybody knows it now.'}\n\n${c ? susTxt(S, c) : ''}`, art: { p: p.vs }, choices: ['Keep looking', 'Call everyone together and accuse someone'] }; },
+    view: (S, p) => { const c = S.murder; return { title: p.lived ? `Someone went for ${p.v}` : `${p.v} is dead`, text: p.lived ? `${p.v} woke up with hands around ${'their'} throat in the dark and fought, and screamed, and whoever it was ran. ${p.v} is hurt but alive, and has a scratch-mark story to tell.${p.cleared ? `\n\nWhoever it was had both hands free, so it was not ${p.cleared}, who ${(() => { const o = S.people.find(x => x.name === p.cleared && x.alive), rm = o && o.room && E.roomOf(S, o.room); return rm && rm.type === 'gate' ? 'was on watch at the Gate all night, in plain sight' : 'shares a bunk wall with two people who swear nobody got up'; })()}.` : ''}\n\n${c ? susTxt(S, c) : ''}` : `${p.v} was found in the morning in the corridor, and nobody can call this one an accident. ${c && c.n > 2 ? 'That makes ' + c.n + '.' : 'There is a killer down here, and everybody knows it now.'}\n\n${c ? susTxt(S, c) : ''}`, art: { p: p.vs }, choices: ['Keep looking', 'Call everyone together and accuse someone'] }; },
     pick: (S, p, i) => { home(S).forEach(o => E.addStress(S, o, 2)); if (i === 1) S.queue.unshift({ k: 'crime_accuse', p: { t: 'murder' } }); },
   };
   const LEADS = {
@@ -1516,7 +1516,7 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
       view: () => ({ title: 'Rats', text: 'Something has been in the grain. Droppings, chewed bags, tiny footprints in the dust. Then somebody sees one: big as a cat, grey, with black at the edges of the eyes.', art: {}, choices: ['Build traps (4 scrap)', 'Poison (it might get into the food)', 'Hunt them by lamp, tonight'] }),
       pick: (S, p, i) => { if (i === 0 && has(S, 'scrap', 4)) { S.res.scrap -= 4; S.res.food = Math.max(0, S.res.food - 3); return E.log(S, 'The traps caught eleven. The stores lost a little first.'); } if (i === 1) { if (Math.random() < .3) { S.res.food = Math.max(0, Math.round(S.res.food * .85)); return say(S, 'Poison', 'The rats died. So did a sixth of the food, because somebody used too much.'); } return E.log(S, 'The poison worked. Nobody wants to eat the bottom sacks anyway.'); } const w = best(S, 'melee'); const v = w && Math.random() < .3; if (v && E.expose) E.expose(S, w, 1, 4, 'a rat bite'); S.res.food = Math.max(0, S.res.food - 5); say(S, 'Rat hunt', `Six people with lamps and shovels, at midnight, shouting. It was the most fun anyone has had in weeks.${v ? ` ${w.name} got bitten.` : ''}`); calm(S, 1); } },
     wedding: { chance: 1, when: S => (S.couples || []).length > 0 && S.day > 30 && !S.wedSeen,
-      view: S => { const c = S.couples[0], a = byId(S, c[0]), b = byId(S, c[1]); return { title: 'A wedding?', text: `${a ? a.name : 'Someone'} and ${b ? b.name : 'someone'} want to get married. Down here. Rings made out of washers, a speech, the works. It would mean a real meal.`, art: {}, choices: ['Yes, and a feast (10 food)', 'Yes, but no feast', 'There is no time for this'] }; },
+      view: S => { const c = (S.couples || [])[0] || [], a = byId(S, c[0]), b = byId(S, c[1]); return { title: 'A wedding?', text: `${a ? a.name : 'Someone'} and ${b ? b.name : 'someone'} want to get married. Down here. Rings made out of washers, a speech, the works. It would mean a real meal.`, art: {}, choices: ['Yes, and a feast (10 food)', 'Yes, but no feast', 'There is no time for this'] }; },
       pick: (S, p, i) => { S.wedSeen = 1; if (i === 2) { fret(S, 1); return E.log(S, 'No wedding. The couple stopped talking to the leader for a week.'); } if (i === 0 && has(S, 'food', 10)) { S.res.food -= 10; calm(S, 4); order(S, 6); return say(S, 'The wedding', 'Washers for rings. A dress made out of a parachute. Somebody played the harmonica badly and everyone danced anyway. For one night, the world had not ended.'); } calm(S, 2); say(S, 'The wedding', 'A short speech, two washers, and a kiss. People clapped. It counted.'); } },
     quarrel: { chance: 2, when: S => home(S).length >= 6,
       view: (S, p) => { if (!p.a) { const h = home(S).sort(() => Math.random() - .5); p.a = h[0].id; p.b = h[1].id; } const a = byId(S, p.a), b = byId(S, p.b); if (p.t == null) p.t = Math.floor(Math.random() * 6); const T = [['The top bunk', 'a bunk. The top one, by the vent, the only warm spot in the room', 'the bunk'], ['The last coffee', 'the last jar of instant coffee, which one of them found and the other one says they hid', 'the coffee'], ['The good boots', 'a pair of dry boots off a dead runner. They both wear a ten', 'the boots'], ['The radio hour', 'who gets the radio between nine and ten, the only hour there is ever music', 'the radio hour'], ["The dead man's coat", 'the coat of someone who died last week. One of them says it was promised to them', 'the coat'], ['The photo wall', 'a photo on the memorial wall. One of them wants it taken down. The other one put it up', 'the photo']][p.t]; p.thing = T[2]; return { title: T[0], text: `${a.name} and ${b.name} are shouting about ${T[1]}. It has been building for days. Everyone is watching to see what the leader does.`, art: {}, choices: [`Side with ${a.name}`, `Side with ${b.name}`, 'Make them share it'] }; },
@@ -2521,4 +2521,202 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
     } catch (e) { }
     return r;
   };
+})();
+
+// ---------- Critic round 13 fixes (2026-11-30, invented for DB's review from an outside harsh reviewer):
+// choices you can't pay for are greyed out, every broken room asks to be fixed, food cards offer real fixes,
+// the map keeps giving, the top bar tells the truth, and the dead stop talking.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const home = S => E.home(S).filter(p => p.alive && !p.sealed && !p.damned);
+  const VITAL = ['grow', 'cellar', 'filter', 'generator', 'well'];
+  const rname = r => (D.ROOMS[r.type] || {}).name || 'room';
+
+  // --- 1. choices you can't pay for are greyed out, everywhere
+  const RES = { round: 'rounds', rounds: 'rounds', scrap: 'scrap', fuel: 'fuel', food: 'food', water: 'water', 'med supplies': 'meds', 'med supply': 'meds', med: 'meds', meds: 'meds' };
+  const RX = 'rounds?|scrap|fuel|food|water|med supplies|med supply|meds?';
+  const costOf = c => {
+    let m = c.match(new RegExp(`^(?:Sell|Trade|Pay|Spend|Give up|Hand over) (\\d+) (${RX})\\b`, 'i'));
+    if (!m) m = c.match(new RegExp(`\\bfor (\\d+) (${RX})\\b`, 'i'));
+    if (!m) m = c.match(new RegExp(`\\((\\d+) (${RX})\\)`, 'i'));
+    if (m) return { k: RES[m[2].toLowerCase()], n: +m[1] };
+    m = c.match(new RegExp(`(${RX}) \\((\\d+)\\)`, 'i'));
+    if (m) return { k: RES[m[1].toLowerCase()], n: +m[2] };
+    return null;
+  };
+  const can = (S, c) => {
+    if (/^Antibiotics/.test(c)) return ((E.items && E.items(S).antibiotics) || 0) > 0;
+    const k = costOf(c); if (!k || !k.k) return true;
+    return (S.res[k.k] || 0) >= k.n;
+  };
+  const cur0 = E.current;
+  E.current = S => {
+    const c = cur0(S); if (!c || !Array.isArray(c.choices)) return c;
+    try {
+      let ch = c.choices.map(t => { t = String(t); if (t[0] === '~') return t; if (/^Antibiotics/.test(t)) t = t.replace(' (will not help a virus)', ' (will not help this one)'); return can(S, t) ? t : '~' + t; });
+      if (ch.every(t => t[0] === '~')) ch[ch.length - 1] = ch[ch.length - 1].slice(1);
+      c.choices = ch;
+    } catch (e) { }
+    return c;
+  };
+  const dec0 = E.decide;
+  E.decide = (S, i) => {
+    try { const c = E.current(S); if (c && c.choices && String(c.choices[i] || '')[0] === '~') { for (let j = c.choices.length - 1; j >= 0; j--) if (String(c.choices[j])[0] !== '~') { i = j; break; } } } catch (e) { }
+    return dec0(S, i);
+  };
+
+  // --- 2. the caravan takes scrap and Med supplies for food
+  if (EV.caravan) {
+    const cv = EV.caravan.view, cp = EV.caravan.pick;
+    EV.caravan.view = (S, p, E2) => { const r = cv(S, p, E2); if (p.refuse) return r; r.choices = ['Buy 10 food for 16 rounds', 'Trade 15 scrap for 8 food', 'Trade 5 Med supplies for 8 food', 'Sell 10 scrap for 18 rounds', 'Wave them on']; r.text = String(r.text).replace('Food for rounds, no questions.', 'Food for rounds, scrap or medicine, no questions.'); return r; };
+    EV.caravan.pick = (S, p, i, E2) => {
+      if (p.refuse) return;
+      if (i === 0) return cp(S, p, 0, E2);
+      if (i === 1 && S.res.scrap >= 15) { S.res.scrap -= 15; S.res.food += 8; return E.log(S, 'Fifteen scrap went up the ladder. Eight cans of food came down.', 'good'); }
+      if (i === 2 && S.res.meds >= 5) { S.res.meds -= 5; S.res.food += 8; return E.log(S, 'The caravan took five Med supplies and left eight cans of food.', 'good'); }
+      if (i === 3) return cp(S, p, 2, E2);
+    };
+  }
+
+  // --- 3. every broken room asks to be fixed, and black mold gets its own card
+  EV.roombroke = {
+    view: (S, p) => {
+      const r = S.rooms.find(x => x.id === p.room); if (!r || !r.broken) return { title: 'Fixed', text: 'Somebody got to it first.', art: {}, choices: ['Good'] };
+      const cost = E.repairCost(r), name = rname(r);
+      const what = r.type === 'generator' ? 'Every powered room runs at half until it is fixed: the Grow Beds, the Rain Filter, the lamps. It burns no fuel while it sits there dead.' : r.type === 'gate' ? 'The Gate will not hold the way it should until it is fixed.' : `The ${name} does nothing until it is fixed.`;
+      return { title: `The ${name} is broken`, text: `${what}\n\nYou have ${Math.floor(S.res.scrap)} scrap. The repair costs ${cost}.`, art: {}, choices: [`Repair it now (${cost} scrap)`, 'Later'] };
+    },
+    pick: (S, p, i) => { if (i !== 0) return; const r = S.rooms.find(x => x.id === p.room); if (r && r.broken && E.repair(S, r)) E.log(S, `Repaired the ${rname(r)}.`, 'good'); },
+  };
+  EV.moldcard = {
+    view: (S, p) => {
+      const r = S.rooms.find(x => x.id === p.room); if (!r || !r.mold) return { title: 'The mold is gone', text: 'Somebody already scrubbed it out.', art: {}, choices: ['Good'] };
+      const loss = Math.round((1 - E.moldPenalty(r)) * 100);
+      return { title: `Black mold in the ${rname(r)}`, text: `It is in the corners and under the tubs, and it is eating ${loss}% of what the ${rname(r)} makes. It spreads to the rooms beside it if you leave it.\n\nBurning it out takes 2 fuel, and whoever works there breathes the spores.`, art: {}, choices: ['Burn it out (2 fuel)', 'Later'] };
+    },
+    pick: (S, p, i) => { if (i !== 0) return; const r = S.rooms.find(x => x.id === p.room); if (r && r.mold && E.burnMold(S, r)) E.log(S, `Burned the mold out of the ${rname(r)}.`, 'good'); },
+  };
+
+  // --- 4. the food and water warnings offer real fixes
+  const daysLeft = (S, k) => { const net = ((E.forecast(S)[k]) || 0) - (E.needs(S)[k] || 0); return net < 0 ? Math.floor((S.res[k] || 0) / -net) : 999; };
+  const freeSlots = S => (S.slots || []).filter(s => !E.roomAt(S, s.row, s.col) && E.reachable(S, s.row, s.col));
+  const spare = (S, not) => { const ps = home(S).filter(o => !o.away && o.room !== not); const idle = ps.filter(o => !o.room); if (idle.length) return idle[0]; return ps.filter(o => { const r = E.roomOf(S, o.room); return r && !VITAL.includes(r.type) && !['gate', 'clinic', 'quarantine'].includes(r.type); }).sort((a, b) => E.pool(b, 'survival') - E.pool(a, 'survival'))[0]; };
+  const fixes = (S, k) => {
+    const acts = [], rs = S.rooms.filter(r => (D.ROOMS[r.type] || {}).res === k);
+    const up = rs.filter(r => !r.broken && E.upgradeCost(r)).sort((a, b) => a.tier - b.tier)[0];
+    if (up) acts.push({ a: 'up', room: up.id, t: `Upgrade the ${rname(up)} to Tier ${up.tier + 1} (${E.upgradeCost(up)} scrap)` });
+    const short = rs.find(r => !r.broken && E.workers(S, r).length < E.capOf(r)), v = short && spare(S, short.id);
+    if (short && v) acts.push({ a: 'move', room: short.id, pid: v.id, t: `Move ${v.name} to the ${rname(short)}` });
+    const types = Object.keys(D.ROOMS).filter(t => D.ROOMS[t].res === k && !D.ROOMS[t].unique && E.buildable(S).some(([x]) => x === t)).sort((a, b) => D.ROOMS[a].build - D.ROOMS[b].build);
+    const ty = types[0], slot = ty && freeSlots(S).find(s => !D.ROOMS[ty].minRow || s.row >= D.ROOMS[ty].minRow);
+    if (ty && slot) acts.push({ a: 'build', type: ty, row: slot.row, col: slot.col, t: `Build a ${D.ROOMS[ty].name} (${D.ROOMS[ty].build} scrap)` });
+    else if (ty) acts.push({ a: 'dig', t: `Dig a new level to build on (${E.digCost(S)} scrap)` });
+    return acts.slice(0, 3);
+  };
+  const doAct = (S, a) => {
+    if (!a) return;
+    if (a.a === 'up') { const r = S.rooms.find(x => x.id === a.room); if (r && E.upgrade(S, r)) E.log(S, `Upgraded the ${rname(r)} to Tier ${r.tier}.`, 'good'); }
+    if (a.a === 'move') { const r = S.rooms.find(x => x.id === a.room), v = S.people.find(o => o.id === a.pid && o.alive); if (r && v && E.assign(S, v, r)) E.log(S, `${v.name} moved to the ${rname(r)}.`, 'good'); }
+    if (a.a === 'build') { const r = E.build(S, a.type, { row: a.row, col: a.col }); if (r) { E.log(S, `Built a ${D.ROOMS[a.type].name}.`, 'good'); const v = spare(S, r.id); if (v) E.assign(S, v, r); } }
+    if (a.a === 'dig' && E.dig(S)) E.log(S, 'Everyone took a turn with the shovels. There is a new level at the bottom of the shelter, ready to build on.', 'good');
+  };
+  if (EV.storewarn) {
+    const sv = EV.storewarn.view;
+    EV.storewarn.view = (S, p) => { const r = sv(S, p); try { p.acts = fixes(S, p.k); if (p.acts.length) { r.choices = [...p.acts.map(a => a.t), 'Not now']; r.text += '\n\nYou can do something about it right now:'; } } catch (e) { } return r; };
+    EV.storewarn.pick = (S, p, i) => { try { doAct(S, (p.acts || [])[i]); } catch (e) { } };
+  }
+  EV.digtip = {
+    view: S => ({ title: 'No room left to build', text: `Every space in the shelter has a room in it, and ${Math.floor(S.res.scrap)} scrap is sitting in the store doing nothing.\n\nThe "Dig a new level" button under the bottom of the shelter opens a whole new row of spaces. Deeper levels are safer from the rain, and some rooms can only go down there.`, art: {}, choices: [`Dig a new level now (${E.digCost(S)} scrap)`, 'Not yet'] }),
+    pick: (S, p, i) => { if (i === 0) doAct(S, { a: 'dig' }); },
+  };
+
+  // --- 5. the prodstop card says what fixing it buys
+  if (EV.prodstop) {
+    const pv = EV.prodstop.view;
+    EV.prodstop.view = (S, p) => {
+      const r0 = pv(S, p);
+      try {
+        const r = S.rooms.find(x => x.id === p.room), rk = r && (D.ROOMS[r.type] || {}).res;
+        if (r && rk && r.broken) {
+          r.broken = false; const fixed = daysLeft(S, rk); r.broken = true;
+          r0.text = String(r0.text).replace(/At this rate the (\w+) in the stores lasts about (\d+) days?\./, (m, res, n) => `While it is down, the ${res} lasts about ${n} day${n === '1' ? '' : 's'}. ${fixed >= 999 ? 'Fixed, the stores stop going down.' : `Fixed, about ${fixed}.`}`);
+        }
+      } catch (e) { }
+      return r0;
+    };
+  }
+
+  // --- 6. the top bar shows the fuel actually burned
+  E.fuelUse = S => { if (!E.blackout(S)) return E.fuelBurn(S); const w = E.powerReason(S); return w && w.k === 'over' ? E.fuelBurn(S) : 0; };
+
+  // --- 7. Q.U.E.S.T. does not speak before she introduces herself; repeated lines are cut
+  if (EV.q_first) { const qp = EV.q_first.pick; EV.q_first.pick = (S, p, i) => { S.qMet = 1; return qp(S, p, i); }; }
+  const lg0 = E.log;
+  E.log = (S, t, k) => {
+    t = String(t);
+    if (/^Q\.U\.E\.S\.T\., unprompted: /.test(t) && !S.qMet && S.day < 60) t = t.replace(/^Q\.U\.E\.S\.T\., unprompted: /, "A calm woman's voice came out of a dead phone in somebody's bag, then went quiet: ");
+    return lg0(S, t, k);
+  };
+
+  // --- 8. a job written in someone's arrival note is the job they talk about
+  const BIOJOB = { 0: 'a school bus driver', 2: 'a dental hygienist', 6: 'a night-shift nurse', 8: 'an insurance salesman', 11: 'a youth pastor', 13: 'a butcher', 16: 'a librarian', 18: 'a trucker', 20: 'a cook on an oil rig' };
+  const lf0 = E.life;
+  if (lf0) E.life = p => { const L = lf0(p); if (p && p.bio != null && BIOJOB[p.bio] && L) L.job = BIOJOB[p.bio]; return L; };
+
+  // --- 9. after the night: right dates, no lines from the dead, every death shown, no empty vital rooms
+  const EPI = ['Nobody has sat in that spot since.', 'We kept the bunk empty for a week.', 'Somebody still sets out an extra cup.', 'Gone before we learned the whole story.', 'Their boots are still by the ladder.', 'We say the name at dinner.'];
+  const ed = E.endDay;
+  E.endDay = S => {
+    const m0 = (S.memorial || []).length, staffed = new Map(S.rooms.map(r => [r.id, E.workers(S, r).length])), siteN = S.sites.length;
+    const r = ed(S);
+    try {
+      // memorial dates match the day the death shows up in the log
+      const fresh = (S.memorial || []).slice(m0);
+      fresh.forEach(m => {
+        m.day = S.day; if (!m.cls) m.cls = 'Survivor'; if (!m.ep) m.ep = EPI[(S.memorial.indexOf(m)) % EPI.length];
+        const first = String(m.name).split(' ')[0], p = S.people.find(o => !o.alive && `${o.name} ${o.last}` === m.name); if (p) p.diedDay = S.day;
+        if (m.dog) return;
+        // lines they said that same night read as their last words
+        S.log.forEach(e => { if (e.t.startsWith(`${first}: "`)) e.t = e.t.replace(`${first}: "`, `${first}, before lights-out: "`); });
+        if (!S.log.some(e => e.t.includes(first)) && !S.queue.some(q => JSON.stringify(q.p || {}).includes(first))) E.log(S, `${first} is dead. ${String(m.why || '').replace(/\.?$/, '.')}`, 'bad');
+      });
+      if (S.over) return r;
+      // no vital room goes empty because someone died or left
+      S.rooms.forEach(rm => {
+        if (!VITAL.includes(rm.type) || rm.broken || !staffed.get(rm.id) || E.workers(S, rm).length) return;
+        const v = spare(S, rm.id);
+        if (v && E.assign(S, v, rm)) E.log(S, `Nobody was left in the ${rname(rm)}, so ${v.name} took it over.`, 'bad');
+        else E.log(S, `Nobody is working the ${rname(rm)} now. Drag someone in.`, 'bad');
+      });
+      // broken rooms that make no food or water still get a card
+      S.brokeTold = S.brokeTold || {};
+      S.rooms.forEach(rm => {
+        const def = D.ROOMS[rm.type] || {};
+        if (!rm.broken || def.res === 'food' || def.res === 'water') return;
+        if (S.day - (S.brokeTold[rm.id] ?? -99) < 6 || S.queue.some(q => q.k === 'roombroke' && q.p.room === rm.id)) return;
+        S.brokeTold[rm.id] = S.day; S.queue.push({ k: 'roombroke', p: { room: rm.id } });
+      });
+      // black mold on a food or water room
+      S.moldTold = S.moldTold || {};
+      S.rooms.forEach(rm => {
+        const def = D.ROOMS[rm.type] || {};
+        if (!rm.mold || rm.mold < 2 || (def.res !== 'food' && def.res !== 'water') || S.day - (S.moldTold[rm.id] ?? -99) < 10) return;
+        S.moldTold[rm.id] = S.day; S.queue.push({ k: 'moldcard', p: { room: rm.id } });
+      });
+      // a full shelter with scrap to spend
+      if (!freeSlots(S).length && S.res.scrap >= E.digCost(S) + 10 && S.day - (S.digTold ?? -99) >= 25) { S.digTold = S.day; S.queue.push({ k: 'digtip', p: {} }); }
+      // the map keeps giving: picked-clean places recover, and new ones turn up
+      const dry = S.sites.filter(s => s.visits >= 3 && s.status === 0 && S.day - (s.lastDay ?? 0) >= 30);
+      if (dry.length && Math.random() < .25) { const s = pick(dry); s.status = 1; s.visits = 1; E.log(S, `Word on the radio: another group camped at ${s.name} and left in a hurry. Some of what they dropped is still there.`, 'good'); }
+      const open = S.sites.filter(s => s.visits < 3 && !(s.visits && s.status === 0)).length;
+      if (open < 3 && E.genSite && S.sites.length === siteN && S.sites.length < 40 && S.day - (S.newSiteDay ?? -99) >= 8) {
+        S.newSiteDay = S.day; const places = Object.keys(globalThis.TOFU_SCAV_DATA.places).filter(p => !/crashed convoy/i.test(p)), ns = E.genSite(S, pick(places), Math.random() < .5);
+        if (ns.status === 0) ns.status = 1; ns.known = true; S.sites.push(ns); E.log(S, `Someone on the Gate saw smoke over ${ns.name} on ${ns.street}. It's on the map now.`, 'good');
+      }
+    } catch (e) { }
+    return r;
+  };
+  const sr0 = E.startRun;
+  E.startRun = (S, siteId, ...a) => { const ok = sr0(S, siteId, ...a); if (ok) { const s = S.sites.find(x => x.id === siteId); if (s) s.lastDay = S.day; } return ok; };
 })();

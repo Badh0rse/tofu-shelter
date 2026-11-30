@@ -181,7 +181,7 @@
     const need = E.needs(S), fc = E.forecast(S), w = D.WEATHER[S.weather], blackout = E.blackout(S);
     const caps = E.storeCaps(S), stat = (k, v, sub, low) => `<div class="st ${low ? 'low' : ''}"${E.resWhy ? ` title="${esc(E.resWhy(S, k))}"` : ''}><img src="art/ui/i_${k}.webp"><div><span>${D.RES_NAME[k]}${v >= caps[k] ? ' (full)' : ''}</span><b>${nf(v)}</b>${sub || ''}</div></div>`;
     const delta = (k, n) => { const v = (fc[k] || 0) - n; return `<small class="${v >= 0 ? 'pl' : 'mi'}">${v >= 0 ? '+' : ''}${nf(v)}/day</small>`; };
-    const burn = E.fuelBurn(S);
+    const burn = E.fuelUse ? E.fuelUse(S) : E.fuelBurn(S);
     const hud = `<div id="hud"><div class="logo">TOFU<small>Earth Apocalypse</small></div><div class="day" title="${E.dif(S).n}"><span>Day</span><b>${S.day}</b><em class="dtag ${S.diff || 'normal'}">${E.dif(S).n}</em></div>
       ${stat('food', S.res.food, delta('food', need.food), S.res.food < need.food * 2)}${stat('water', S.res.water, delta('water', need.water), S.res.water < need.water * 2)}${stat('fuel', S.res.fuel, burn ? `<small class="mi">-${burn}/day</small>` : '', S.res.fuel < burn * 3)}${stat('meds', S.res.meds)}${stat('scrap', S.res.scrap, fc.scrap ? `<small class="pl">+${nf(fc.scrap)}</small>` : '')}${stat('rounds', S.res.rounds)}
       ${sndBtns()}<div class="sc"><span>Survival score</span><b>${nf(S.score)}</b></div><div class="hr"><span>The 11th Hour</span>${S.day < E.STRIKE_DAY ? `<b>${nf(E.STRIKE_DAY - S.day)}</b><small>days away</small>` : `<b>${nf(S.stat.strikes || 0)}</b><small>strikes</small>`}</div></div>`;
