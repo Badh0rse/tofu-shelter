@@ -2720,3 +2720,15 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
   const sr0 = E.startRun;
   E.startRun = (S, siteId, ...a) => { const ok = sr0(S, siteId, ...a); if (ok) { const s = S.sites.find(x => x.id === siteId); if (s) s.lastDay = S.day; } return ok; };
 })();
+
+// --- "Fight it out" plays a round the way the autoplay does: patch the dying, use items, keep an action back to Block or Dodge
+(function () {
+  const E = globalThis.ShelterEngine, Q = E.Q; if (!Q || !Q.autoRound) return;
+  const ar0 = Q.autoRound;
+  Q.autoRound = S => {
+    const B = globalThis.ShelterBot, q = S.quest, f = q && q.fight; if (!f) return;
+    if (!B || !B.questStep) return ar0(S);
+    const r0 = f.round;
+    for (let n = 0; n < 60; n++) { if (!S.quest || S.quest.fight !== f || f.round !== r0 || !f.foes.some(x => x.hp > 0)) break; B.questStep(S); }
+  };
+})();
