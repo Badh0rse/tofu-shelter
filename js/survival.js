@@ -2443,3 +2443,82 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
     return r;
   };
 })();
+
+// ---------- Critic round 12 fixes (2026-11-30, invented for DB's review): the Gate gets staffed, breaches say why,
+// late raids come less often but harder, a feeding Damned can be ended, the hatch guard learns, story beats wait a day.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const home = S => E.home(S).filter(p => p.alive && !p.sealed && !p.damned);
+  const gate = S => S.rooms.find(r => r.type === 'gate');
+  const want = S => Math.max(2, Math.ceil(home(S).length / 5));
+
+  // --- the Gate first: arrivals and idle people fill it when it is thin
+  const staffGate = S => {
+    const g = gate(S); if (!g) return;
+    let n = E.workers(S, g).length;
+    const idle = home(S).filter(p => !p.room && !p.runner && !p.away && (!E.kidStage || !p.mom || true)).sort((a, b) => (b.skills.ranged + b.skills.melee) - (a.skills.ranged + a.skills.melee));
+    while (n < Math.min(want(S), E.capOf(g)) && idle.length) { const p = idle.shift(); if (E.assign(S, p, g)) { n++; E.log(S, `${p.name} took a post on the Gate.`); } }
+    return n;
+  };
+  EV.gatethin = {
+    view: (S, p) => {
+      const g = gate(S), ws = g ? E.workers(S, g) : [], cand = home(S).filter(o => o.room !== (g && g.id) && !o.runner).sort((a, b) => (b.skills.ranged + b.skills.melee) - (a.skills.ranged + a.skills.melee)).slice(0, Math.max(0, want(S) - ws.length));
+      p.ids = cand.map(o => o.id);
+      return { title: 'The Gate was thin', text: `Something got past the Gate last night. ${ws.length ? `${ws.map(o => o.name).join(' and ')} ${ws.length > 1 ? 'were' : 'was'} on it` : 'Nobody was on it'}. A shelter of ${home(S).length} needs at least ${want(S)} on the Gate, or whatever comes walks into the rooms.`, art: {}, choices: cand.length ? [`Move ${cand.map(o => o.name).join(' and ')} to the Gate`, 'Leave it'] : ['Understood'] };
+    },
+    pick: (S, p, i) => { if (i !== 0 || !p.ids) return; const g = gate(S); p.ids.forEach(id => { const o = S.people.find(x => x.id === id); if (o && g) E.assign(S, o, g); }); E.log(S, 'More people on the Gate tonight.', ''); },
+  };
+
+  // --- late raids: after Day 140, less often but bigger
+  const df = E.dif;
+  E.dif = S => { const d = df(S); if (!S || !S.day || S.day <= 140) return d; return Object.assign({}, d, { raid: d.raid * .72, raidB: d.raidB * 1.2 }); };
+
+  // --- a Damned who feeds can be ended
+  EV.damnedend = {
+    view: (S, p) => { const x = S.people.find(o => o.id === p.id && o.alive && o.damned); if (!x) return { title: 'Over', text: 'It ended on its own.', art: {}, choices: ['Understood'] }; return { title: `${x.name} will feed again`, text: `Everyone saw what happened. ${x.name} sits apart now, shaking, and won't meet anyone's eye. ${x.he === 'she' ? 'She' : x.he === 'he' ? 'He' : 'They'} still answer${x.he === 'they' ? '' : 's'} to the name. It will happen again.`, art: { d: x.sprite }, choices: ['End it tonight, quietly', 'Send them out into the rain', 'Keep them. We need the strength'] }; },
+    pick: (S, p, i) => { const x = S.people.find(o => o.id === p.id && o.alive && o.damned); if (!x || i === 2) return; E.kill(S, x, i === 0 ? 'Given mercy, after the feeding.' : 'Sent out into the rain, after the feeding.'); },
+  };
+  const sy = E.say;
+  E.say = (S, title, text, art) => {
+    const r = sy(S, title, text, art);
+    try {
+      const m = /^(.+) fed$/.exec(title || ''); if (m) { const x = S.people.find(o => o.alive && o.damned && o.name === m[1]); if (x && S.day - ((S.feedAsk || {})[x.id] ?? -99) >= 3) { (S.feedAsk = S.feedAsk || {})[x.id] = S.day; S.queue.push({ k: 'damnedend', p: { id: x.id } }); } }
+      if (title === 'It was never a person') S.mimicSeen = (S.mimicSeen || 0) + 1;
+    } catch (e) { }
+    return r;
+  };
+
+  // --- the hatch guard remembers the last one
+  const gv = EV.gatecomer.view;
+  EV.gatecomer.view = (S, p) => {
+    const v = gv(S, p);
+    if (p && p.mimic && S.mimicSeen && v && v.text && !/seen one of these/.test(v.text)) v.text += `\n\n${(home(S)[0] || { name: 'The guard' }).name}, quietly: "I've seen one of these before. Same stillness. Don't open it."`;
+    return v;
+  };
+
+  // --- succession: no more than one leadership card every 12 days; otherwise the most trusted steps up
+  const ed = E.endDay;
+  E.endDay = S => {
+    staffGate(S);
+    const r = ed(S);
+    try {
+      if (S.over) return r;
+      staffGate(S);
+      // a breach with a thin Gate gets a card
+      const raid = S.queue.find(q => q.k === 'raid' && q.p && q.p.breached);
+      const g = gate(S);
+      if (raid && g && E.workers(S, g).length < want(S) && S.day - (S.thinAsk ?? -99) >= 5) { S.thinAsk = S.day; S.queue.push({ k: 'gatethin', p: {} }); }
+      // hold the big story beats a day when people are arriving
+      const arriving = S.queue.some(q => ['refugees', 'gatecomer', 'found_survivors'].includes(q.k));
+      if (arriving) { const beats = S.queue.filter(q => q.k === 'truth' || q.k === 'q_mid' || /^q_(count|deep|take|rival|seats)$/.test(q.k)); if (beats.length) { S.later = S.later || []; beats.forEach(q => { S.queue.splice(S.queue.indexOf(q), 1); S.later.push(q); }); } }
+      // successions
+      const succ = S.queue.filter(q => q.k === 'succession' || q.k === 'appoint');
+      if (succ.length && S.day - (S.succDay ?? -99) < 12) {
+        S.queue = S.queue.filter(q => !succ.includes(q)); const L = home(S).slice().sort((a, b) => E.pool(b, 'politics') - E.pool(a, 'politics'))[0];
+        if (L && E.setLeader) { E.setLeader(S, L); E.log(S, `Nobody wanted another vote. ${L.name} leads now, and nobody argued.`); }
+      } else if (succ.length) S.succDay = S.day;
+    } catch (e) { }
+    return r;
+  };
+})();
