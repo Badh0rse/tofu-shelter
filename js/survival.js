@@ -3907,3 +3907,53 @@ setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return;
     return r;
   };
 })();
+
+// ---------- Critics x3, round 11 fixes (2026-12-01, invented for DB's review):
+// the last months press harder (raids, debris, a smaller late storeroom), diggers are explained the first time
+// anything threatens, the 28+ advice isolates, and a few lines stop contradicting themselves.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const home = S => E.home(S).filter(p => p.alive && !p.sealed && !p.damned);
+
+  // --- 1. the last months press harder
+  const d0 = E.dif;
+  E.dif = S => { const d = d0(S); if (!S || !S.day || S.day <= 220) return d; return Object.assign({}, d, { raidB: d.raidB * (1 + (Math.min(S.day, 365) - 220) / 700) }); };
+  const sc0 = E.storeCaps;
+  E.storeCaps = S => { const c = sc0(S); if (!S || (S.day || 0) < 220) return c; return Object.assign({}, c, { food: Math.round(c.food * .8), water: Math.round(c.water * .8) }); };
+  const ed = E.endDay;
+  E.endDay = S => {
+    const r = ed(S);
+    try {
+      if (S.over) return r;
+      // debris that falls from Day 300 hits people as well as rooms
+      if (S.day >= 300 && S.day < 365 && Math.random() < .07) {
+        const top = Math.min(...S.rooms.map(x => x.row)), ws = S.rooms.filter(x => x.row === top).flatMap(x => E.workers(S, x));
+        if (ws.length) { const w = pick(ws); w.hp = Math.max(0, w.hp - 6); if (w.hp <= 0 && E.kill) E.kill(S, w, 'Crushed when the debris came through the top level.'); else E.log(S, `A burning piece of the sky came through the top level. ${w.name} was under it, and is badly hurt.`, 'bad'); }
+      }
+    } catch (e) { }
+    return r;
+  };
+
+  // --- 2. the first threat card explains diggers, once
+  if (EV.threat) {
+    const tv = EV.threat.view;
+    EV.threat.view = (S, p) => { const v = tv(S, p); if (!S.digExplained && S.rooms.some(x => x.row >= 2)) { S.digExplained = 1; v.text += '\n\nNot everything comes to the Gate. Some things dig. Concrete poured over the lowest floor, the day a warning comes, is the only thing that stops them.'; } return v; };
+  }
+
+  // --- 3. the advice isolates anyone at 28+ when a cell is free
+  setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return; const ch0 = B.choose; B.choose = (S, c) => { if (c && c.key === 'dmdwarn' && Array.isArray(c.choices)) { const i = c.choices.findIndex(t => /^Seal .* in Quarantine/.test(t)); if (i >= 0) return i; } if (c && c.key === 'buildq' && Array.isArray(c.choices)) return c.choices[0][0] === '~' ? c.choices.length - 1 : 0; return ch0(S, c); }; }, 0);
+
+  // --- 4. text that contradicts itself
+  const fix = t => String(t).replace(/about 999 days?/g, 'for as long as anyone can tell').replace(/\b999 days?\b/g, 'a long time');
+  const say0 = E.say; E.say = (S, title, text, art) => say0(S, title, fix(text), art);
+  const lg0 = E.log; E.log = (S, t, k) => lg0(S, fix(t), k);
+  const lf = E.life;
+  if (lf) E.life = p => { const L = lf(p); if (L && L.age < 25 && /kids|children|grandchild|wedding ring|medal/i.test(L.keep || '')) L.keep = pick(['a cracked phone with no charge', 'a mixtape with no player', 'a concert wristband', 'a car key to a car that is gone']); return L; };
+  // the Quarantine card offers a dig when there is no room
+  if (EV.buildq) {
+    const bv = EV.buildq.view, bp = EV.buildq.pick;
+    EV.buildq.view = S => { const v = bv(S); if (v.choices.length === 1 && /no room/.test(v.choices[0])) v.choices = [`${S.res.scrap < E.digCost(S) ? '~' : ''}Dig a new level first (${E.digCost(S)} scrap)`, 'Not now']; return v; };
+    EV.buildq.pick = (S, p, i) => { const slot = (S.slots || []).find(s => !E.roomAt(S, s.row, s.col) && E.reachable(S, s.row, s.col)); if (!slot && i === 0) { if (E.dig(S)) E.log(S, 'A new level, dug for a Quarantine that does not exist yet.', 'good'); return; } return bp(S, p, i); };
+  }
+})();
