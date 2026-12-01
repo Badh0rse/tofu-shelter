@@ -323,7 +323,7 @@
   }
   function lose(S) {
     const q = S.quest;
-    team(S).filter(p => p.alive).forEach(p => { if (E.downed(S, p)) { delete p.dyingRound; say(S, `${p.name} came to hours later and crawled home.`, 'bad'); return; } E.kill(S, p, q.defend ? 'Killed holding the Gate.' : `Lost at ${Q.def(q).name}.`); q.rep.dead.push(p.name); });
+    team(S).filter(p => p.alive).forEach(p => { if (E.downed(S, p)) { delete p.dyingRound; say(S, q.defend ? `${p.name} came to hours later on the floor by the Gate.` : `${p.name} came to hours later and crawled home.`, 'bad'); return; } E.kill(S, p, q.defend ? 'Killed holding the Gate.' : `Lost at ${Q.def(q).name}.`); q.rep.dead.push(p.name); });
     q.rest = q.fight ? q.fight.foes.filter(x => x.hp > 0) : [];
     q.fight = null; q.view = 'end'; q.rep.failed = true;
   }

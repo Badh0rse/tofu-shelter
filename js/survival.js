@@ -189,7 +189,6 @@
     if (S.day > 1) {
       S.bioUsed = S.bioUsed || [];
       let free = BIOS.map((b, i) => i).filter(i => !S.bioUsed.includes(i));
-      if (!free.length) free = BIOS.map((b, i) => i).filter(i => !S.people.some(o => o.alive && o.bio === i) && !(S.memorial || []).slice(-15).some(m => S.people.some(o => !o.alive && o.bio === i && `${o.name} ${o.last}` === m.name)));
       if (free.length) { p.bio = pick(free); S.bioUsed.push(p.bio); p.cbDay = S.day + 3 + Math.floor(Math.random() * 6); }
     }
     return p;
@@ -1694,7 +1693,7 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
   E.dif = S => { const d = d1(S); if (!S || !S.day || S.day <= 200) return d; return Object.assign({}, d, { yield: d.yield * .88 }); };
   const upkeep = S => {
     if (S.day < 120 || S.day % 7) return;
-    const n = S.rooms.filter(r => r.type !== 'gate').length, cost = Math.ceil(n * (S.day > 240 ? 1.5 : 1));
+    const n = S.rooms.filter(r => r.type !== 'gate').length, cost = Math.ceil(n * (S.day > 240 ? 1.2 : .8));
     if (S.res.scrap >= cost) { S.res.scrap -= cost; E.log(S, `Weekly repairs: ${cost} scrap for seals, wiring and patches.`); return; }
     S.res.scrap = 0; const r = pick(S.rooms.filter(x => x.type !== 'gate' && !x.broken)); if (r) { r.broken = true; E.log(S, `No scrap for repairs this week. The ${(D.ROOMS[r.type] || {}).name || 'room'} broke down.`, 'bad'); }
   };
@@ -1822,7 +1821,7 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
     const def = D.ROOMS[r.type]; if (!def || !def.res) return [];
     const out = [], ws = E.workers(S, r), add = (s, l) => out.push(short ? s : l);
     if (r.broken) add('broken', `it is broken, repair it for ${E.repairCost(r)} scrap`);
-    const inc = (S.incidents || []).find(i => i.room === r.id); if (inc) add(inc.type, `${E.INCIDENTS[inc.type].n.replace('!', '').toLowerCase()} is not dealt with yet (click the red tag)`);
+    const inc = (S.incidents || []).find(i => i.room === r.id); if (inc) add(inc.type, `${E.INCIDENTS[inc.type].n.replace('!', '').toLowerCase()} is not dealt with yet`);
     if (!ws.length) add('empty', 'nobody works here');
     const hung = ws.filter(p => p.hunger >= 2).length; if (hung) add('hungry workers', `${hung} of ${ws.length} ${ws.length > 1 ? 'workers are' : 'worker is'} too hungry to work properly (half output each)`);
     const dn = ws.filter(p => p.hp <= 0).length; if (dn) add('workers down', `${dn} ${dn > 1 ? 'workers are' : 'worker is'} down and can't work`);
@@ -2793,7 +2792,7 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
     const food = S.res.food, need = Math.max(1, E.needs(S).food), keep = Math.max(60, need * 30);
     if (food > keep) { const cold = S.rooms.some(r => r.type === 'cold'), lost = Math.round((food - keep) * (cold ? .02 : .05) * 10) / 10; S.res.food = Math.round((food - lost) * 10) / 10; S.rotWeek = (S.rotWeek || 0) + lost; }
     if (S.day % 7 === 0 && (S.rotWeek || 0) >= 5) { E.log(S, `${Math.round(S.rotWeek)} food spoiled in the stores this week. There is more than anyone can eat before it turns.${S.rooms.some(r => r.type === 'cold') ? '' : ' A Cold Room would slow it down.'}`, 'bad'); S.rotWeek = 0; }
-    if (S.day >= 300 && S.day < 365 && Math.random() < .14) {
+    if (S.day >= 300 && S.day < 365 && Math.random() < .08) {
       const top = Math.min(...S.rooms.map(r => r.row)), rs = S.rooms.filter(r => r.row === top && r.type !== 'gate' && !r.broken);
       if (rs.length) {
         const r = pick(rs); r.broken = true; const ws = E.workers(S, r); let hurt = '';
@@ -2864,4 +2863,115 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
     return parts.join(' ');
   };
   Object.values(E.END).forEach(e => { const x0 = e.x; e.x = S => `${x0(S)}\n\n${epi(S)}`; });
+})();
+
+// ---------- Critic round 15 fixes (2026-12-01, invented for DB's review from an outside harsh reviewer):
+// big raids are readable and counterable, repairs come as one card, stripping rooms is not free money,
+// Quarantine lets people out, a silenced Q.U.E.S.T. stays silent, and strangers' names stay theirs.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA, G = globalThis.GEN || { people: {} };
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const home = S => E.home(S).filter(p => p.alive && !p.sealed && !p.damned);
+  const rname = r => (D.ROOMS[r.type] || {}).name || 'room';
+  const VITAL = ['filter', 'grow', 'generator', 'cellar', 'well', 'gate'];
+
+  // --- 1. the raid warning says how bad it looks, and offers a barricade and concrete
+  let barricade = false;
+  const pf0 = E.pickFoes;
+  E.pickFoes = (groups, level, budget, maxN) => pf0(groups, level, barricade ? Math.max(2, Math.round(budget * .72)) : budget, maxN);
+  if (EV.threat) {
+    const tv = EV.threat.view, tp = EV.threat.pick;
+    EV.threat.view = (S, p) => {
+      const v = tv(S, p);
+      try {
+        const gate = S.rooms.find(r => r.type === 'gate'), n = gate ? E.workers(S, gate).length : 0, big = S.day >= 180 || (S.threat && S.threat.groups && S.threat.groups.includes('machine') && S.day >= 120);
+        v.text += `\n\nYou have ${n} on the Gate tonight.${big ? ' This is the biggest thing anyone has seen on the road this year. If the Gate falls, they go room to room.' : ''}`;
+        p.base = v.choices.length;
+        v.choices = v.choices.concat([`Barricade the Gate with everything loose (8 scrap)`]);
+        if (S.threat && S.threat.under) v.choices.push('Pour concrete over the lowest floor (10 scrap)');
+      } catch (e) { }
+      return v;
+    };
+    EV.threat.pick = (S, p, i) => {
+      if (p.base != null && i === p.base) { if (S.res.scrap >= 8) { S.res.scrap -= 8; S.barricadeDay = S.day; return E.log(S, 'Bunks, shelves and the spare door went up against the Gate. Whatever comes tonight comes through less.', 'good'); } return; }
+      if (p.base != null && i === p.base + 1) { if (S.res.scrap >= 10 && S.threat) { S.res.scrap -= 10; S.threat.under = 0; return E.log(S, 'Wet concrete over the lowest floor, still warm when the lights went out. Nothing will dig through that tonight.', 'good'); } return; }
+      return tp(S, p, i);
+    };
+  }
+
+  // --- 2. stripping a room for parts costs half a rebuild to undo
+  const rc0 = E.repairCost;
+  E.repairCost = r => (r.stripped ? Math.ceil(((D.ROOMS[r.type] || {}).build || 20) / 2) : rc0(r));
+  const rp0 = E.repair;
+  E.repair = (S, r) => { const ok = rp0(S, r); if (ok) r.stripped = 0; return ok; };
+  const ll0 = E.log;
+  E.log = (S, t, k) => {
+    t = String(t);
+    const m = t.match(/^The (.+) was stripped for parts\.$/); if (m) { const r = S.rooms.find(x => x.broken && rname(x) === m[1] && !x.stripped); if (r) r.stripped = 1; }
+    if (S.qoff && /^Q\.U\.E\.S\.T\./.test(t)) return;
+    return ll0(S, t, k);
+  };
+
+  // --- 3. one repair card, not a pile of them
+  EV.repairall = {
+    view: (S, p) => {
+      const br = S.rooms.filter(r => r.broken), cost = br.reduce((a, r) => a + E.repairCost(r), 0);
+      if (!br.length) return { title: 'Nothing broken', text: 'Somebody already got to it.', art: {}, choices: ['Good'] };
+      const lines = br.map(r => `${rname(r)}: ${E.repairCost(r)} scrap${r.stripped ? ' (stripped for parts)' : ''}`);
+      return { title: `${br.length} rooms are broken`, text: `${lines.join('\n')}\n\nYou have ${Math.floor(S.res.scrap)} scrap. Food, water, power and the Gate get fixed first.`, art: {}, choices: [`Repair everything (${cost} scrap)`, 'Repair what we can, most important first', 'Later'] };
+    },
+    pick: (S, p, i) => {
+      if (i === 2) return;
+      const br = S.rooms.filter(r => r.broken).sort((a, b) => (VITAL.includes(b.type) ? 1 : 0) - (VITAL.includes(a.type) ? 1 : 0)); let n = 0;
+      br.forEach(r => { if (E.repair(S, r)) n++; });
+      E.log(S, n ? `Repaired ${n} room${n === 1 ? '' : 's'}.${n < br.length ? ` ${br.length - n} still broken.` : ''}` : 'Not enough scrap to fix anything.', n ? 'good' : 'bad');
+    },
+  };
+
+  // --- 4. names strangers used stay theirs
+  const seen = S => (S.seenNames = S.seenNames || []);
+  const gv = EV.gatecomer && EV.gatecomer.view;
+  if (gv) EV.gatecomer.view = (S, p, E2) => { const v = gv(S, p, E2); try { if (p.who && p.who.name && !seen(S).includes(p.who.name)) seen(S).push(p.who.name); } catch (e) { } return v; };
+  const tn0 = E.takenNames;
+  E.takenNames = S => { const t = tn0 ? tn0(S) : new Set(); seen(S).forEach(n => t.add(n)); return t; };
+  const un0 = E.uniqueName;
+  E.uniqueName = (S, p) => {
+    if (un0) un0(S, p);
+    if (p.viewer || !S.seenNames || !S.seenNames.includes(p.name)) return;
+    const t = E.takenNames(S);
+    const opts = Object.keys(G.people).filter(k => G.people[k] === (p.he === 'he' ? 'he' : 'she')).map(k => k[0].toUpperCase() + k.slice(1)).filter(n => !t.has(n));
+    if (opts.length) p.name = pick(opts);
+  };
+
+  // --- 5. a new face with no story gets their life instead of nothing
+  const say0 = E.say;
+  E.say = (S, title, text, art) => {
+    try {
+      if (title === 'New face' && /^[^.\n]+, [A-Za-z ]+\.$/.test(String(text))) { const full = String(text).split(',')[0], x = S.people.find(o => o.alive && `${o.name} ${o.last}` === full); if (x && E.lifeText) { const L = E.lifeText(x); text = `${text} ${L.line}${L.scar ? ` ${L.scar}` : ''}`; } }
+    } catch (e) { }
+    return say0(S, title, text, art);
+  };
+
+  // --- 6. after the night
+  const ed = E.endDay;
+  E.endDay = S => {
+    barricade = S.barricadeDay === S.day;
+    let r;
+    try { r = ed(S); } finally { barricade = false; }
+    try {
+      if (S.over) return r;
+      // a silenced Q.U.E.S.T. stays silent
+      if (S.qoff) S.queue = S.queue.filter(q => !(['quest', 'questmsg'].includes(q.k) || (q.k === 'note' && /Q\.U\.E\.S\.T\./.test((q.p && q.p.title) || ''))));
+      // Quarantine lets out people who were only being careful
+      S.people.forEach(p => {
+        if (!p.alive || !p.sealed || p.ill || p.wait || p.damned || p.dmd >= 32) { p.sealN = 0; return; }
+        p.sealN = (p.sealN || 0) + 1;
+        if (p.sealN >= 4 && E.unseal) { E.unseal(S, p); p.sealN = 0; E.log(S, `${p.name} was let out of Quarantine. Four days, and no sign of anything.`, 'good'); }
+      });
+      // repairs: one card when more than one room is down
+      const bk = ['prodstop', 'roombroke'], rq = S.queue.filter(q => bk.includes(q.k) && (q.k !== 'prodstop' || (S.rooms.find(x => x.id === q.p.room) || {}).broken));
+      if (rq.length >= 2 || (rq.length && S.rooms.filter(x => x.broken).length >= 3)) { S.queue = S.queue.filter(q => !rq.includes(q)); if (!S.queue.some(q => q.k === 'repairall')) S.queue.push({ k: 'repairall', p: {} }); }
+    } catch (e) { }
+    return r;
+  };
 })();
