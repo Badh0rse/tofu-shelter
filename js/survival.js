@@ -3654,3 +3654,49 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
 
 // --- the autoplay advice pours concrete when the dogs smell diggers
 setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return; const ch0 = B.choose; B.choose = (S, c) => { if (c && c.key === 'threat' && Array.isArray(c.choices)) { const i = c.choices.findIndex(t => /^Pour concrete/.test(t)); if (i >= 0 && S.res.scrap >= 10) return i; } return ch0(S, c); }; }, 0);
+
+// ---------- Critics x3, round 6 fixes (2026-12-01, invented for DB's review):
+// every threat gets its card, runs with someone too close to 32 don't leave half-empty,
+// lost Gate fights count as falls, storeroom shrinks are explained, and after the strike the world goes quiet.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+  const home = S => E.home(S).filter(p => p.alive && !p.sealed && !p.damned);
+
+  // --- 2. a lost Gate fight counts as a fall
+  if (E.Q && E.Q.back) {
+    const qb = E.Q.back;
+    E.Q.back = S => { const q = S.quest; const r = qb(S); try { if (q && q.defend && q.rep && q.rep.failed && S.breachDay !== S.day) { S.breachDay = S.day; S.breachN = (S.breachN || 0) + 1; } } catch (e) { } return r; };
+  }
+
+  // --- 3. bodies of people taken on the road never come home, checked again when the card shows
+  const cur0 = E.current;
+  E.current = S => {
+    const q = S.queue[0];
+    if (q && q.k === 'body' && q.p && q.p.ids) { q.p.ids = q.p.ids.filter(id => { const o = S.people.find(x => x.id === id); return !(o && /taken|dragged|road|carried off|left behind|walked out|went with/i.test(o.why || '')); }); if (!q.p.ids.length) { if (S.queue.length > 1) S.queue.shift(); else { q.k = 'note'; q.p = { title: 'Nothing to bring home', text: 'There was nothing left on the road to bring home. Somebody scratched a name on the Wall anyway.', art: {} }; } } }
+    return cur0(S);
+  };
+
+  // --- 4. after the strike the world goes quiet, and the ending knows about Hollow Creek
+  if (E.END && E.END.stay) {
+    const sx = E.END.stay.x;
+    E.END.stay.x = S => { let t = sx(S); if (S.rival) t = t.replace('You are the last people on Earth', 'Nobody has heard from Hollow Creek since the sky fell. You might be the last people on Earth'); return t; };
+  }
+
+  const ed = E.endDay;
+  E.endDay = S => {
+    const r = ed(S);
+    try {
+      if (S.over) return r;
+      // every known threat gets a warning card, every time
+      if (S.threat && S.threat.known && (S.threat.under || S.day - (S.thrCard ?? -99) >= 4) && !S.queue.some(q => q.k === 'threat') && home(S).length) { S.thrCard = S.day; S.queue.push({ k: 'threat', p: {} }); }
+      // the storeroom shrinks are explained
+      if (S.day === 75 || S.day === 90) S.queue.push({ k: 'note', p: { title: 'The storeroom is failing', text: 'The shelves in the storeroom are bowing, the seals on the water drums are cracking, and the damp is in everything. It holds less than it did.\n\nAnything past what it can hold now is lost. A Cold Room and upgrades to the rooms that make things help.', art: {} } });
+      // after the strike, nobody comes to the Gate but the things from below
+      if (S.stayed || S.day > 365) {
+        if (S.threat && S.threat.groups && S.threat.groups.includes('human')) S.threat = null;
+        S.queue = S.queue.filter(q => !/^rv_/.test(q.k) && !['toll', 'threat'].includes(q.k) || (q.k === 'threat' && S.threat));
+      }
+    } catch (e) { }
+    return r;
+  };
+})();
