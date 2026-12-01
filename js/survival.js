@@ -2862,7 +2862,8 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
     if (L) parts.push(`${L.name} wrote the last line in the log: ${S.day >= 365 ? '"Day 365. We are still counting."' : `"Day ${S.day}. Nobody left to read this."`}`);
     return parts.join(' ');
   };
-  Object.values(E.END).forEach(e => { const x0 = e.x; e.x = S => `${x0(S)}\n\n${epi(S)}`; });
+  const BODY = ['stay', 'creek', 'harvest', 'fleet', 'loop', 'seats'];
+  Object.entries(E.END).forEach(([k, e]) => { const x0 = e.x; e.x = S => { const ep = epi(S); return `${x0(S)}\n\n${BODY.includes(k) ? ep : ep.split('. ').slice(0, 2).join('. ').replace(/\.?$/, '.')}`; }; });
 })();
 
 // ---------- Critic round 15 fixes (2026-12-01, invented for DB's review from an outside harsh reviewer):
@@ -3840,5 +3841,69 @@ setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return;
       }
     } catch (e) { }
     return c;
+  };
+})();
+
+// ---------- Critics x3, round 10 fixes (2026-12-01, invented for DB's review):
+// every Quarantine room counts (only the first one did), stores obey their caps, the Gate stops nagging
+// once it is fortified, the caravan advice buys what you lack, kids stay home, and some repeats cool down.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+  const home = S => E.home(S).filter(p => p.alive && !p.sealed && !p.damned);
+
+  // --- 1. every Quarantine room counts
+  const c0 = E.cells;
+  const qrooms = S => S.rooms.filter(r => r.type === 'quarantine' && !r.broken);
+  E.cells = S => qrooms(S).reduce((a, q) => a + c0({ rooms: [q] }), 0);
+  E.seal = (S, p) => {
+    const rs = qrooms(S); if (!rs.length) return false;
+    for (const q of rs) { const used = S.people.filter(o => o.alive && o.sealed && o.room === q.id).length; if (used < c0({ rooms: [q] })) { p.sealed = true; p.room = q.id; return true; } }
+    return false;
+  };
+
+  // --- 2. a fortified Gate stops saying it is not enough
+  const lg0 = E.log;
+  E.log = (S, t, k) => {
+    t = String(t);
+    if (/^The Gate is full at \d+\./.test(t)) { const g = S.rooms.find(r => r.type === 'gate'); const defs = g && E.hasDef ? ['alarm', 'traps', 'door', 'flood', 'turret'].filter(x => E.hasDef(g, x)).length : 0; if (defs >= 3) return; }
+    if (/Quarantine cells? for \d+ people\./.test(t) && E.cells(S) >= Math.ceil(E.humans(S).length / 12)) return;
+    return lg0(S, t, k);
+  };
+
+  // --- 3. kids under 14 don't go on runs
+  const sr0 = E.startRun;
+  E.startRun = (S, siteId, ids, ...a) => {
+    const all = (ids || []).map(id => S.people.find(o => o.id === id)).filter(Boolean);
+    const kids = all.filter(p => E.life && E.life(p).age < 14);
+    if (kids.length && kids.length === all.length) return false;
+    if (kids.length) ids = all.filter(p => !kids.includes(p)).map(p => p.id);
+    return sr0(S, siteId, ids, ...a);
+  };
+
+  // --- 4. the caravan advice buys what you lack
+  setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return; const ch0 = B.choose; B.choose = (S, c) => {
+    if (c && c.key === 'caravan' && Array.isArray(c.choices)) {
+      const idx = re => c.choices.findIndex(t => t[0] !== '~' && re.test(t)), n = Math.max(1, E.needs(S).food);
+      if (S.res.meds < 6) { const i = idx(/antibiotic courses for/); if (i >= 0) return i; }
+      if (S.res.food < n * 8) { for (const re of [/scrap for 8 food/, /fuel for 8 food/, /^Buy 10 food/]) { const i = idx(re); if (i >= 0) return i; } }
+      return c.choices.length - 1;
+    }
+    return ch0(S, c);
+  }; }, 0);
+
+  // --- 5. stores obey their caps; repeat cards cool down
+  const COOL = { radiosong: 999, rv_help: 60, rv_ask: 45, rv_trade: 30 };
+  const ed = E.endDay;
+  E.endDay = S => {
+    const q0 = S.queue.length;
+    const r = ed(S);
+    try {
+      const caps = E.storeCaps(S);
+      ['food', 'water', 'meds', 'rounds'].forEach(k => { if (caps[k] != null && S.res[k] > caps[k]) S.res[k] = caps[k]; });
+      if (S.over) return r;
+      S.coolT2 = S.coolT2 || {};
+      S.queue = S.queue.filter((q, i) => { if (i < q0 || !COOL[q.k]) return true; if (S.day - (S.coolT2[q.k] ?? -999) < COOL[q.k]) return false; S.coolT2[q.k] = S.day; return true; });
+    } catch (e) { }
+    return r;
   };
 })();
