@@ -3750,3 +3750,45 @@ setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return;
     return r;
   };
 })();
+
+// ---------- Critics x3, round 8 fixes (2026-12-01, invented for DB's review):
+// the dead do nothing in the night's log, fix cards only offer what you can nearly afford,
+// and the caravan takes spare fuel.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+
+  // --- 1. the dead do nothing in the night they die
+  const ed = E.endDay;
+  E.endDay = S => {
+    const m0 = (S.memorial || []).length;
+    const r = ed(S);
+    try {
+      const dead = (S.memorial || []).slice(m0).filter(m => !m.dog).map(m => String(m.name).split(' ')[0]);
+      if (dead.length) S.log = S.log.filter(e => e.k === 'bad' || !dead.some(n => new RegExp(`^${n} (spoke|reached|came back|snapped|took|moved|started|sat|is over|is well)`).test(e.t)));
+    } catch (e) { }
+    return r;
+  };
+
+  // --- 2. warning cards only offer fixes within reach
+  if (EV.storewarn) {
+    const sv = EV.storewarn.view;
+    EV.storewarn.view = (S, p) => {
+      const v = sv(S, p);
+      try {
+        if (p.acts && p.acts.length) {
+          const cost = a => { const m = String(a.t).match(/\((\d+) scrap\)/); return m ? +m[1] : 0; };
+          const keep = p.acts.filter(a => cost(a) <= S.res.scrap + 15);
+          if (keep.length !== p.acts.length) { p.acts = keep; v.choices = keep.length ? [...keep.map(a => a.t), 'Not now'] : ['Understood']; if (!keep.length) v.text = String(v.text).replace('\n\nYou can do something about it right now:', '\n\nNothing you can afford fixes it today. A run for food, or a trade, might.'); }
+        }
+      } catch (e) { }
+      return v;
+    };
+  }
+
+  // --- 3. the caravan takes spare fuel too
+  if (EV.caravan) {
+    const cv = EV.caravan.view, cp = EV.caravan.pick;
+    EV.caravan.view = (S, p, E2) => { const v = cv(S, p, E2); if (!p.refuse && Array.isArray(v.choices) && !v.choices.some(c => /fuel for/.test(c))) { p.fuelIdx = v.choices.length - 1; v.choices.splice(p.fuelIdx, 0, `${S.res.fuel < 15 ? '~' : ''}Trade 15 fuel for 8 food`); } return v; };
+    EV.caravan.pick = (S, p, i, E2) => { if (p.fuelIdx != null) { if (i === p.fuelIdx) { if (S.res.fuel >= 15) { S.res.fuel -= 15; S.res.food += 8; E.log(S, 'Fifteen fuel in jerry cans went up the ladder. Eight cans of food came down.', 'good'); } return; } if (i > p.fuelIdx) i--; } return cp(S, p, i, E2); };
+  }
+})();
