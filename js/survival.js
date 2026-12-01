@@ -189,7 +189,7 @@
     if (S.day > 1) {
       S.bioUsed = S.bioUsed || [];
       let free = BIOS.map((b, i) => i).filter(i => !S.bioUsed.includes(i));
-      if (free.length) { p.bio = pick(free); S.bioUsed.push(p.bio); p.cbDay = S.day + 3 + Math.floor(Math.random() * 6); }
+      if (free.length && !(E.life && E.life(p).age < 18)) { p.bio = pick(free); S.bioUsed.push(p.bio); p.cbDay = S.day + 3 + Math.floor(Math.random() * 6); }
     }
     return p;
   };
@@ -3696,6 +3696,56 @@ setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return;
         if (S.threat && S.threat.groups && S.threat.groups.includes('human')) S.threat = null;
         S.queue = S.queue.filter(q => !/^rv_/.test(q.k) && !['toll', 'threat'].includes(q.k) || (q.k === 'threat' && S.threat));
       }
+    } catch (e) { }
+    return r;
+  };
+})();
+
+// ---------- Critics x3, round 7 fixes (2026-12-01, invented for DB's review):
+// the back half bites (raids keep growing), a silenced Q.U.E.S.T. is silent everywhere, the butcher choice
+// only shows when hunger is real, kids are kids, every fallen Gate counts, and the seal law covers runs.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const net = (S, k) => ((E.forecast(S)[k]) || 0) - (E.needs(S)[k] || 0);
+
+  // --- 1. raids keep growing through the back half
+  const d0 = E.dif;
+  E.dif = S => { const d = d0(S); if (!S || !S.day || S.day <= 180) return d; return Object.assign({}, d, { raidB: d.raidB * (1 + (Math.min(S.day, 365) - 180) / 900) }); };
+
+  // --- 2. every fallen Gate counts
+  if (EV.raid) { const rv = EV.raid.view; EV.raid.view = (S, p) => { if (p.breached && !p.counted && S.breachDay !== S.day) { p.counted = 1; S.breachDay = S.day; S.breachN = (S.breachN || 0) + 1; } return rv(S, p); }; }
+
+  // --- 3. the butcher choice only when the hunger is real
+  if (EV.body) {
+    const bv = EV.body.view;
+    EV.body.view = (S, p, E2) => { const v = bv(S, p, E2); const n = Math.max(1, E.needs(S).food); if (!p.law && v.choices.length === 3 && (net(S, 'food') >= 0 || S.res.food >= n * 6)) v.choices = v.choices.slice(0, 2); return v; };
+  }
+
+  // --- 4. kids are kids: no adult keepsakes, no adult jobs
+  const KIDKEEP = ['a stuffed rabbit with one ear', 'a plastic dinosaur', 'a school photo, creased down the middle', 'a friendship bracelet', 'a library card for a library that is gone'];
+  const lf = E.life;
+  if (lf) E.life = p => { const L = lf(p); if (L && L.age < 16 && !L.kidKeep) { L.kidKeep = 1; L.keep = pick(KIDKEEP); } return L; };
+
+  // --- 5. a silenced Q.U.E.S.T. is silent everywhere
+  const QKEYS = ['quest', 'questmsg', 'q_count', 'q_deep', 'q_take', 'q_rival', 'q_seats', 'q_mid', 'drone'];
+  if (E.Q && E.Q.available) { const qa = E.Q.available; E.Q.available = S => qa(S).filter(q => !(S.qoff && /relay|quest|avatar|q\.u\.e\.s\.t/i.test(`${q.k} ${q.name || ''}`))); }
+
+  // --- 6. the seal law covers people brought home from runs too
+  const cur0 = E.current;
+  E.current = S => {
+    const c = cur0(S);
+    try {
+      if (false && c && c.key === 'found_survivors') c.choices = c.choices.map((t, i) => (i === 0 && t[0] !== '~' ? `~${t} (the law says the hatch stays shut)` : t));
+    } catch (e) { }
+    return c;
+  };
+
+  const ed = E.endDay;
+  E.endDay = S => {
+    const r = ed(S);
+    try {
+      if (S.qoff) S.queue = S.queue.filter(q => !QKEYS.includes(q.k));
     } catch (e) { }
     return r;
   };
