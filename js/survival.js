@@ -3263,3 +3263,87 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
     return r;
   };
 })();
+
+// ---------- Critics x3, round 1 fixes (2026-12-01, invented for DB's review):
+// every attack is warned, stores are capped tighter, death reports agree, staying below means something,
+// names never double up, and the repeat cards cool down.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const home = S => E.home(S).filter(p => p.alive && !p.sealed && !p.damned);
+  const list = a => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0] || '');
+
+  // --- 1. tighter stores from the middle of the year
+  const sc0 = E.storeCaps;
+  E.storeCaps = S => { const c = sc0(S); if (!S || (S.day || 0) < 75) return c; return Object.assign({}, c, { food: Math.round(c.food * .7), water: Math.round(c.water * .75), meds: Math.round(c.meds * .7), rounds: Math.round((c.rounds || 500) * .6) }); };
+  // the toll grows with the year, not with whatever you have stockpiled
+  if (EV.toll && EV.toll.make) { const tm = EV.toll.make; EV.toll.make = (S, E2) => { const r = tm(S, E2); r.ask = Math.min(r.ask, 20 + Math.round(S.day / 4)); return r; }; }
+
+  // --- 2. the raid report always matches the bodies
+  if (EV.raid) {
+    const rv = EV.raid.view;
+    EV.raid.view = (S, p) => {
+      const v = rv(S, p);
+      if (/Nobody died\./.test(v.text)) {
+        const dn = (S.memorial || []).filter(m => !m.dog && m.day >= S.day - 1 && /Gate|holding|Bled out|Killed|Lost at|got in|tore/i.test(m.why || '')).map(m => m.name.split(' ')[0]);
+        if (dn.length) v.text = v.text.replace('Nobody died.', `${list(dn)} did not live to see the morning.`);
+      }
+      return v;
+    };
+  }
+
+  // --- 3. staying below: a real last stand, no voice telling you where it falls
+  const sm0 = E.strikeMercy;
+  E.strikeMercy = S => (S.qoff || S.stayed ? false : sm0 ? sm0(S) : false);
+  const say0 = E.say;
+  E.say = (S, title, text, art) => {
+    if (title === 'Below' && /switched her off for the last time/.test(String(text))) {
+      const h = home(S);
+      text = `You switched her off for the last time. The radio went dead in the middle of a word.\n\nThen you went down to the deepest room you have: ${list(h.map(o => o.name))}. Somebody brought the census book. Somebody brought the dog. Above you the sky started coming apart, piece by piece, and every piece found the ground.\n\nThree weeks. That is how long the old calculations said the worst of it would last. Nobody is telling you where it will fall now. You will have to live through it the hard way.`;
+    }
+    return say0(S, title, text, art);
+  };
+
+  // --- 4. names: a person never shares a name with a dog, and strangers are not "a woman" before you meet them
+  const un0 = E.uniqueName;
+  E.uniqueName = (S, p) => {
+    if (un0) un0(S, p);
+    if (p.viewer || !E.dogs || !E.dogs(S).some(d => d.name === p.name)) return;
+    const t = E.takenNames ? E.takenNames(S) : new Set(), G = globalThis.GEN || { people: {} };
+    const opts = Object.keys(G.people).filter(k => G.people[k] === (p.he === 'he' ? 'he' : 'she')).map(k => k[0].toUpperCase() + k.slice(1)).filter(n => !t.has(n));
+    if (opts.length) p.name = pick(opts);
+  };
+  // pups are introduced too
+  const nd = E.newDog;
+  if (nd) E.newDog = (S, o = {}) => { const d = nd(S, o); if (o.born === S.day) E.log(S, `A pup was born in the Kennel. Somebody named it ${d.name}.`, 'good'); return d; };
+
+  // --- 5. cooldowns on the cards that kept coming back
+  const COOL = { theft: 30, still: 60, sickdog: 45, hungerstrike: 60, kitchenrevolt: 60, photo: 999, confession: 999, flare: 30, caravan: 10, toll: 20 };
+
+  const ed = E.endDay;
+  E.endDay = S => {
+    const q0 = S.queue.length;
+    const r = ed(S);
+    try {
+      if (S.over) return r;
+      // every attack is warned the day before
+      if (S.threat && !S.threat.known && home(S).length) {
+        S.threat.known = true;
+        if (!S.queue.some(q => q.k === 'threat')) S.queue.push({ k: 'threat', p: {} });
+      }
+      // diggers are sized up on the warning, so the concrete is on offer
+      if (S.threat && !S.threat.underTold && S.threat.groups && !S.threat.groups.includes('human') && !S.threat.groups.includes('machine') && S.rooms.some(x => x.row >= 2) && S.day > 25) { S.threat.underTold = 1; S.threat.under = Math.random() < .4 ? 1 : 0; }
+      // cooldowns
+      S.coolT = S.coolT || {};
+      S.queue = S.queue.filter((q, i) => { if (i < q0 || !COOL[q.k]) return true; if (S.day - (S.coolT[q.k] ?? -999) < COOL[q.k]) return false; S.coolT[q.k] = S.day; return true; });
+      // after three weeks of falling sky, it is over
+      if (S.stayed && S.day >= S.stayed + 21 && E.humans(S).length && E.finish) E.finish(S, 'stay');
+    } catch (e) { }
+    return r;
+  };
+  // the last-night roll call counts everyone who will see the morning
+  if (EV.lastnight2) {
+    const lv = EV.lastnight2.view;
+    EV.lastnight2.view = S => { const v = lv(S); const all = E.humans(S).filter(o => o.alive && !o.away); v.text = v.text.replace(/There are \d+ of you: [^.]*\./, `There are ${all.length} of you: ${list(all.map(o => o.name))}.`); return v; };
+  }
+})();
