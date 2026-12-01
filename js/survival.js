@@ -2975,3 +2975,98 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
     return r;
   };
 })();
+
+// ---------- Critic round 16 fixes (2026-12-01, invented for DB's review from an outside harsh reviewer):
+// the last hundred days can be survived and climbed out of, the raid report counts every death,
+// bodies only come home when there is a body, and repeated lines and laws stop repeating.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const home = S => E.home(S).filter(p => p.alive && !p.sealed && !p.damned);
+
+  // --- 1. late raids grow slower, so a strong Gate can still hold in the autumn
+  const d0 = E.dif;
+  E.dif = S => { const d = d0(S); if (!S || !S.day || S.day <= 250) return d; return Object.assign({}, d, { raidB: d.raidB * .8 }); };
+
+  // --- 2. a way back from a broken shelter: the street still has cars to strip
+  EV.salvage = {
+    view: S => ({ title: 'Nothing left to fix with', text: `${S.rooms.filter(r => r.broken).length} rooms are broken and the scrap bin is empty. Somebody points out the obvious: the street above is full of dead cars, and every one of them is a toolbox.\n\nIt means a day in the rain for whoever goes.`, art: {}, choices: ['Send two people to strip the cars (+20 scrap, both risk the rain)', 'Not yet'] }),
+    pick: (S, p, i) => {
+      if (i !== 0) return;
+      const ps = home(S).filter(o => !o.away).sort((a, b) => a.dmd - b.dmd).slice(0, 2);
+      S.res.scrap += 20; ps.forEach(o => { if (E.expose) E.expose(S, o, 1, 5, 'black rain'); });
+      E.log(S, `${ps.map(o => o.name).join(' and ')} came back soaked, with a wheelbarrow of alternators, wire and bolts. +20 scrap.`, 'good');
+    },
+  };
+
+  // --- 3. the Gate tells you early how many it needs
+  const gateCheck = S => {
+    if (S.day < 25 || S.day - (S.gateTold ?? -99) < 15) return;
+    const g = S.rooms.find(r => r.type === 'gate'); if (!g) return;
+    const want = Math.max(2, Math.ceil(home(S).length / 5)), have = E.workers(S, g).length;
+    if (have < want) { S.gateTold = S.day; E.log(S, `The Gate has ${have} on it. With ${home(S).length} people to protect, it needs at least ${want}, or whatever breaks through goes room to room.`, 'bad'); }
+  };
+
+  // --- 4. the "biggest yet" line only when it is, and law requests don't nag
+  if (EV.threat) {
+    const tv = EV.threat.view;
+    EV.threat.view = (S, p) => {
+      const v = tv(S, p);
+      if (/biggest thing anyone has seen/.test(v.text)) {
+        if (p.big == null) { p.big = S.day - (S.bigSaid ?? -99) >= 60 ? 1 : 0; if (p.big) S.bigSaid = S.day; }
+        if (!p.big) v.text = v.text.replace(' This is the biggest thing anyone has seen on the road this year. If the Gate falls, they go room to room.', ' If the Gate falls, they go room to room.');
+      }
+      return v;
+    };
+  }
+  const lawSeen = S => (S.lawSeen = S.lawSeen || {});
+
+  // --- 5. the raid report counts everyone who died that night
+  if (EV.raid) {
+    const rv = EV.raid.view;
+    EV.raid.view = (S, p) => {
+      const v = rv(S, p);
+      if (p.dn && p.dn.length && /Nobody died\./.test(v.text)) v.text = v.text.replace('Nobody died.', `${p.dn.join(', ').replace(/, ([^,]*)$/, ' and $1')} did not live to see the morning.`);
+      return v;
+    };
+  }
+
+  // --- 6. a Damned kept in Quarantine for weeks gets asked about
+  EV.longcell = {
+    view: (S, p) => { const x = S.people.find(o => o.id === p.id && o.alive); if (!x) return { title: 'The cell is empty', text: 'Nobody is in there now.', art: {}, choices: ['Understood'] }; return { title: `${x.name}, day ${p.n} in the cell`, text: `${x.name} has been behind the Quarantine wire for ${p.n} days. ${x.he === 'he' ? 'He' : 'She'} is still ${x.he === 'he' ? 'himself' : 'herself'}, mostly. ${x.he === 'he' ? 'He' : 'She'} asks every morning if today is the day.\n\nA cell is a bed somebody sick can't use.`, art: { p: x.sprite }, choices: ['Let them out to work', 'Keep the door shut'] }; },
+    pick: (S, p, i) => { const x = S.people.find(o => o.id === p.id && o.alive); if (!x) return; if (i === 0 && E.unseal) { E.unseal(S, x); E.log(S, `${x.name} walked out of the cell. Some people moved their bunks.`, 'bad'); } else x.cellAsk = S.day; },
+  };
+
+  const ed = E.endDay;
+  E.endDay = S => {
+    const m0 = (S.memorial || []).length, q0 = S.queue.length;
+    const r = ed(S);
+    try {
+      const fresh = (S.memorial || []).slice(m0).filter(m => !m.dog);
+      // the raid card names every death of the night
+      const raid = S.queue.find(q => q.k === 'raid');
+      if (raid && fresh.length) raid.p.dn = fresh.filter(m => /Gate|holding|Bled out|Killed|Lost at|got in|tore/i.test(m.why || '')).map(m => m.name.split(' ')[0]);
+      // no body card for someone who died out on the road
+      S.queue.forEach(q => { if (q.k === 'body' && q.p && q.p.ids) q.p.ids = q.p.ids.filter(id => { const o = S.people.find(x => x.id === id); return !(o && /taken on the road|Left behind|road|went with|walked out|Lost at (?!the shelter|Gate|Generator|Rain|Grow|Mushroom|Workshop|Clinic|Common|Bunks|Radio|Lab|Quarantine|Nursery|Reloading|Guard|Training|Trade|Mess|Cold|Kennel|School|Vault|Well|Geo|Entry)/i.test(o.why || '')); }); });
+      S.queue = S.queue.filter(q => q.k !== 'body' || !q.p || !q.p.ids || q.p.ids.length);
+      // law requests: the same law is not asked about again for 40 days
+      S.queue = S.queue.filter(q => { if (q.k !== 'lawprompt') return true; const k = q.p && q.p.k, ls = lawSeen(S); if (k && S.day - (ls[k] ?? -99) < 40 && S.queue.indexOf(q) >= q0) return false; if (k) ls[k] = S.day; return true; });
+      if (S.over) return r;
+      // only one repair card every four days
+      if (S.queue.some(q => q.k === 'repairall')) { if (S.day - (S.repAsk ?? -99) < 4) S.queue = S.queue.filter(q => q.k !== 'repairall'); else S.repAsk = S.day; }
+      // a way back when everything is broken
+      if (S.rooms.filter(x => x.broken).length >= 3 && S.res.scrap < 6 && S.day - (S.salvAsk ?? -99) >= 12 && home(S).length >= 2) { S.salvAsk = S.day; S.queue.push({ k: 'salvage', p: {} }); }
+      gateCheck(S);
+      // a Damned kept sealed for a long time
+      S.people.forEach(p => { if (!p.alive || !p.sealed || !p.damned) { p.cellN = 0; return; } p.cellN = (p.cellN || 0) + 1; if (p.cellN >= 20 && S.day - (p.cellAsk ?? -99) >= 20 && !S.queue.some(q => q.k === 'longcell')) { p.cellAsk = S.day; S.queue.push({ k: 'longcell', p: { id: p.id, n: p.cellN } }); } });
+    } catch (e) { }
+    return r;
+  };
+
+  // --- 7. a job in an arrival note never goes to a child
+  const lf = E.life;
+  if (lf) E.life = p => { const L = lf(p); if (L && L.age < 19 && p.bio != null && !L.kidFixed) { L.kidFixed = 1; L.job = pick(['a kid who hated school', 'a sixth grader', 'a paperboy for a week', 'a high school student']); } return L; };
+  // a silenced Q.U.E.S.T. doesn't send notes either
+  const sy = E.say;
+  E.say = (S, title, text, art) => { if (S && S.qoff && /Q\.U\.E\.S\.T\./.test(String(title)) && !/^Silence/.test(String(title))) return; return sy(S, title, text, art); };
+})();
