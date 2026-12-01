@@ -3003,7 +3003,7 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
   const gateCheck = S => {
     if (S.day < 25 || S.day - (S.gateTold ?? -99) < 15) return;
     const g = S.rooms.find(r => r.type === 'gate'); if (!g) return;
-    const want = Math.max(2, Math.ceil(home(S).length / 5)), have = E.workers(S, g).length;
+    const want = Math.min(E.capOf(g), Math.max(2, Math.ceil(home(S).length / 5))), have = E.workers(S, g).length;
     if (have < want) { S.gateTold = S.day; E.log(S, `The Gate has ${have} on it. With ${home(S).length} people to protect, it needs at least ${want}, or whatever breaks through goes room to room.`, 'bad'); }
   };
 
@@ -3069,4 +3069,54 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
   // a silenced Q.U.E.S.T. doesn't send notes either
   const sy = E.say;
   E.say = (S, title, text, art) => { if (S && S.qoff && /Q\.U\.E\.S\.T\./.test(String(title)) && !/^Silence/.test(String(title))) return; return sy(S, title, text, art); };
+})();
+
+// ---------- Critic round 17 fixes (2026-12-01, invented for DB's review from an outside harsh reviewer):
+// the dead don't come home from runs, the Gate warning knows its own size, raids grow more evenly,
+// the stores spoil sooner, the advice stops keeping every Damned, and payments say their odds.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+  const home = S => E.home(S).filter(p => p.alive && !p.sealed && !p.damned);
+
+  // --- 1. an even danger curve: no extra raid growth after Day 140, a little less food instead
+  const d0 = E.dif;
+  E.dif = S => { const d = d0(S); if (!S || !S.day || S.day <= 140) return d; return Object.assign({}, d, { raidB: d.raidB / 1.2 * 1.06, yield: d.yield * .95 }); };
+
+  // --- 2. payments and "Fight it out" say their odds
+  if (EV.threat) {
+    const tv = EV.threat.view;
+    EV.threat.view = (S, p) => { const v = tv(S, p); v.choices = v.choices.map(t => (/Leave a payment on the hatch/.test(t) && !/in 10/.test(t) ? t.replace(/\)$/, '; about 6 times in 10 they take it and go)') : /Lights out, total silence/.test(t) && !/in 10/.test(t) ? `${t} (about 4 times in 10 it works)` : t)); return v; };
+  }
+
+  // --- 3. the autoplay advice doesn't keep a Damned when the shelter is big enough to grieve
+  setTimeout(() => { const B = globalThis.ShelterBot;
+  if (B && B.choose) { const ch0 = B.choose; B.choose = (S, c) => { if (c && c.key === 'kept') return home(S).length >= 6 ? 2 : 0; return ch0(S, c); }; } }, 0);
+
+  // --- 4. tunnels say what would have stopped them
+  if (EV.raid) {
+    const rv = EV.raid.view;
+    EV.raid.view = (S, p) => { const v = rv(S, p); if (/dug in from underneath/.test(p.kind || '') && !/concrete/.test(v.text)) v.text += '\n\nThe Gate never saw them. Concrete over the lowest floor, poured the day a warning comes, is the only thing that stops diggers.'; return v; };
+  }
+
+  const ed = E.endDay;
+  E.endDay = S => {
+    const m0 = (S.memorial || []).length;
+    const r = ed(S);
+    try {
+      // the dead don't come back from runs in the same night's log
+      const fresh = (S.memorial || []).slice(m0).filter(m => !m.dog).map(m => String(m.name).split(' ')[0]);
+      if (fresh.length) S.log = S.log.filter(e => !fresh.some(n => new RegExp(`(^|[ ,])${n}( and [A-Z][a-z]+)? came back from`).test(e.t)));
+      // stores past three weeks of eating spoil faster
+      const need = Math.max(1, E.needs(S).food), keep = Math.max(50, need * 20);
+      if (S.res.food > keep) { const cold = S.rooms.some(x => x.type === 'cold'); S.res.food = Math.round((S.res.food - (S.res.food - keep) * (cold ? .03 : .06)) * 10) / 10; }
+      if (S.over) return r;
+      // the Gate warning knows how many the Gate can hold
+      const g = S.rooms.find(x => x.type === 'gate');
+      if (g && S.day >= 25) {
+        const cap = E.capOf(g), want = Math.max(2, Math.ceil(home(S).length / 5)), have = E.workers(S, g).length;
+        if (want > cap && have >= cap && S.day - (S.gateFullTold ?? -99) >= 40) { S.gateFullTold = S.day; E.log(S, `The Gate is full at ${cap}. A shelter of ${home(S).length} needs more than one door can hold: upgrade the Gate, or build traps, a turret and a steel door onto it.`, 'bad'); }
+      }
+    } catch (e) { }
+    return r;
+  };
 })();
