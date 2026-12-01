@@ -3792,3 +3792,53 @@ setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return;
     EV.caravan.pick = (S, p, i, E2) => { if (p.fuelIdx != null) { if (i === p.fuelIdx) { if (S.res.fuel >= 15) { S.res.fuel -= 15; S.res.food += 8; E.log(S, 'Fifteen fuel in jerry cans went up the ladder. Eight cans of food came down.', 'good'); } return; } if (i > p.fuelIdx) i--; } return cp(S, p, i, E2); };
   }
 })();
+
+// ---------- Critics x3, round 9 fixes (2026-12-01, invented for DB's review):
+// nobody runs alone because a partner was quietly held back, dogs get a card when they arrive,
+// low fuel warns ahead, and the seal law stops the knock at the hatch too.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+
+  // --- 1. if holding someone back would leave a runner alone, the run doesn't go
+  const sr0 = E.startRun;
+  E.startRun = (S, siteId, ids, ...a) => {
+    const all = (ids || []).map(id => S.people.find(o => o.id === id)).filter(Boolean);
+    const ok = all.filter(p => p.alive && !p.sealed && p.dmd < 26);
+    if (all.length >= 2 && ok.length < 2) {
+      const subs = E.home(S).filter(p => p.alive && !p.sealed && !p.damned && !p.away && p.dmd < 26 && !ok.includes(p) && !(S.runs || []).some(rr => (rr.team || []).includes(p.id))).sort((a, b) => a.dmd - b.dmd);
+      while (ok.length < 2 && subs.length) { const s0 = subs.shift(); ok.push(s0); }
+      if (ok.length >= 2) { const out = all.filter(p => !ok.includes(p)); if (out.length) E.log(S, `${out.map(p => p.name).join(' and ')} stayed home, too close to 32. ${ok.filter(p => !all.includes(p)).map(p => p.name).join(' and ')} went instead.`, ''); return sr0(S, siteId, ok.map(p => p.id), ...a); }
+    }
+    if (all.length >= 2 && ok.length < 2) { if (S.day - (S.loneTold ?? -99) >= 4) { S.loneTold = S.day; E.log(S, `The run was called off: ${all.filter(p => !ok.includes(p)).map(p => p.name).join(' and ')} can't go, and nobody goes out there alone.`, ''); } return false; }
+    return sr0(S, siteId, ids, ...a);
+  };
+
+  // --- 2. dogs get a card when they arrive
+  const nd = E.newDog;
+  if (nd) E.newDog = (S, o = {}) => { const d = nd(S, o); if (!(o.born === S.day) && S.day > 1) S.queue.push({ k: 'note', p: { title: `A dog: ${d.name}`, text: `${d.name}, a ${d.breed}, came home with you. It sniffed every bunk, picked the warmest spot by the stove, and has not left it since.`, art: {} } }); return d; };
+
+  // --- 3. fuel warns a week ahead
+  const ed = E.endDay;
+  E.endDay = S => {
+    const r = ed(S);
+    try {
+      if (S.over) return r;
+      const burn = E.fuelUse ? E.fuelUse(S) : E.fuelBurn(S);
+      if (burn > 0 && S.res.fuel < burn * 7 && S.res.fuel >= burn && S.day - (S.fuelWarn ?? -99) >= 10) { S.fuelWarn = S.day; E.log(S, `About ${Math.floor(S.res.fuel / burn)} days of fuel left for the Generator. Gas stations and truck stops have more.`, 'bad'); }
+    } catch (e) { }
+    return r;
+  };
+
+  // --- 4. the seal law stops people knocking too
+  const cur0 = E.current;
+  E.current = S => {
+    const c = cur0(S);
+    try {
+      if (c && E.lawOn && E.lawOn(S, 'sealed') && ['gatecomer', 'knocks', 'checkpoint'].includes(c.key) && Array.isArray(c.choices)) {
+        c.choices = c.choices.map(t => (t[0] !== '~' && /^(Let|Open|Hire|Take|Bring|Wave them in)/.test(t) ? `~${t} (the law says the hatch stays shut)` : t));
+        if (c.choices.every(t => t[0] === '~')) c.choices[c.choices.length - 1] = c.choices[c.choices.length - 1].slice(1);
+      }
+    } catch (e) { }
+    return c;
+  };
+})();
