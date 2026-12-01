@@ -2451,7 +2451,7 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const home = S => E.home(S).filter(p => p.alive && !p.sealed && !p.damned);
   const gate = S => S.rooms.find(r => r.type === 'gate');
-  const want = S => Math.max(2, Math.ceil(home(S).length / 5));
+  const want = S => { const g = S.rooms.find(r => r.type === 'gate'); return Math.min(g ? E.capOf(g) : 99, Math.max(2, Math.ceil(home(S).length / 5))); };
 
   // --- the Gate first: arrivals and idle people fill it when it is thin
   const staffGate = S => {
@@ -3346,4 +3346,95 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
     const lv = EV.lastnight2.view;
     EV.lastnight2.view = S => { const v = lv(S); const all = E.humans(S).filter(o => o.alive && !o.away); v.text = v.text.replace(/There are \d+ of you: [^.]*\./, `There are ${all.length} of you: ${list(all.map(o => o.name))}.`); return v; };
   }
+})();
+
+// ---------- Critics x3, round 2 fixes (2026-12-01, invented for DB's review):
+// cards that count food count what is coming in too, the Gate warning learns from real nights,
+// stockpiles spoil against what people actually eat, runners tire, and fewer cards repeat.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const home = S => E.home(S).filter(p => p.alive && !p.sealed && !p.damned);
+  const net = (S, k) => ((E.forecast(S)[k]) || 0) - (E.needs(S)[k] || 0);
+  const daysLeft = (S, k) => { const n = net(S, k); return n < 0 ? Math.floor((S.res[k] || 0) / -n) : 999; };
+
+  // --- 1. the body card counts food the honest way
+  if (EV.body) {
+    const bv = EV.body.view;
+    EV.body.view = (S, p, E2) => {
+      const v = bv(S, p, E2);
+      const d = daysLeft(S, 'food');
+      v.text = String(v.text).replace(/There is food for \d+ more days?\. Everyone has done the same math\./, d >= 999 ? 'There is still food on the shelves, and more coming in. Nobody needs to say the obvious thing.' : d <= 3 ? `There is food for ${d} more day${d === 1 ? '' : 's'}, at the rate it is going. Everyone has done the same math.` : 'There is still food on the shelves. For now.');
+      return v;
+    };
+  }
+  // a store warning never fires while the stores are filling
+  // (handled after the night below)
+
+  // --- 2. the Gate warning learns from real nights
+  if (EV.raid) {
+    const rv = EV.raid.view;
+    EV.raid.view = (S, p) => {
+      const v = rv(S, p);
+      if (!p.histed) { p.histed = 1; const g = S.rooms.find(r => r.type === 'gate'); (S.raidHist = S.raidHist || []).push({ d: S.day, g: g ? E.workers(S, g).length : 0, fell: !!p.breached }); S.raidHist = S.raidHist.slice(-6); }
+      return v;
+    };
+  }
+  if (EV.threat) {
+    const tv = EV.threat.view;
+    EV.threat.view = (S, p) => {
+      const v = tv(S, p);
+      const g = S.rooms.find(r => r.type === 'gate'), n = g ? E.workers(S, g).length : 0, h = (S.raidHist || []).slice(-4);
+      let word;
+      if (!h.length) word = 'Nobody here has seen a raid yet. Nobody knows.';
+      else {
+        const held = h.filter(x => !x.fell).length, lastFell = h.filter(x => x.fell).slice(-1)[0];
+        word = `The last ${h.length} raid${h.length === 1 ? '' : 's'}: the Gate held ${held} time${held === 1 ? '' : 's'}.${lastFell ? ` The last time it fell, it had ${lastFell.g} on it. Tonight it has ${n}.` : ''}`;
+      }
+      v.text = String(v.text).replace(/\n\nSizing them up: [^\n]*/, `\n\nSizing them up: ${word}`);
+      v.choices = v.choices.map(t => t.replace('about 6 times in 10 they take it and go', 'about half the time they take it and go'));
+      return v;
+    };
+  }
+
+  // --- 3. runners tire: the same legs two days running cost something
+  const sr0 = E.startRun;
+  E.startRun = (S, siteId, ids, ...a) => {
+    const ok = sr0(S, siteId, ids, ...a);
+    if (ok) (ids || []).forEach(id => { const p = S.people.find(o => o.id === id); if (!p) return; if (p.lastRun === S.day - 1) { p.exh = (p.exh || 0) + 1; if (!p.tiredTold || S.day - p.tiredTold > 10) { p.tiredTold = S.day; E.log(S, `${p.name} has been out two days running. ${p.he === 'he' ? 'His' : 'Her'} legs are going. Rest someone, or send someone fresh.`, 'bad'); } } p.lastRun = S.day; });
+    return ok;
+  };
+
+  // --- 4. fewer repeats
+  if (EV.gatecomer && EV.gatecomer.make) { const gm = EV.gatecomer.make; EV.gatecomer.make = (S, E2) => { const r = gm(S, E2); if (r.mimic && (S.mimicN || 0) >= 2) r.mimic = false; if (r.mimic) S.mimicN = (S.mimicN || 0) + 1; return r; }; }
+  const AFTER = [' put half of what was in the bag on the table anyway, and said thank you twice.', ' set the bag down in the middle of the floor and stepped back from it, like it might bite.', ' emptied the bag onto the table without being asked, one can at a time, counting under their breath.', ' kept one thing from the bag, a photo, and handed over the rest.'];
+  const say0 = E.say;
+  E.say = (S, title, text, art) => {
+    if (/ joins you$/.test(String(title)) && /put half of what was in the bag on the table anyway, and said thank you twice\./.test(String(text))) { S.bagN = (S.bagN || 0) + 1; text = String(text).replace(' put half of what was in the bag on the table anyway, and said thank you twice.', AFTER[S.bagN % AFTER.length]); }
+    return say0(S, title, text, art);
+  };
+  const lg0 = E.log;
+  E.log = (S, t, k) => { t = String(t); if (/^Let all \d+ in/.test(t)) t = t.replace(/^Let all (\d+) in/, (m, n) => (n === '2' ? 'Let both in' : m)); return lg0(S, t, k); };
+
+  // --- 5. the "still themselves" card is quieter after the first few
+  const ed = E.endDay;
+  E.endDay = S => {
+    const q0 = S.queue.length;
+    const r = ed(S);
+    try {
+      // spoilage counts what people really eat, not the whole stock
+      const need = Math.max(1, E.needs(S).food), keep = Math.max(50, need * 10);
+      if (S.res.food > keep) { const cold = S.rooms.some(x => x.type === 'cold'); S.res.food = Math.round((S.res.food - (S.res.food - keep) * (cold ? .04 : .08)) * 10) / 10; }
+      const wkeep = Math.max(60, E.needs(S).water * 12); if (S.res.water > wkeep) S.res.water = Math.round((S.res.water - (S.res.water - wkeep) * .05) * 10) / 10;
+      if (S.over) return r;
+      // no store warning while the stores are rising
+      S.queue = S.queue.filter((q, i) => !(i >= q0 && q.k === 'storewarn' && net(S, q.p.k) >= 0));
+      // after three "still themselves" cards, the rest are a line in the log
+      S.clearN = S.clearN || 0;
+      S.queue = S.queue.filter((q, i) => { if (i < q0 || q.k !== 'cleared') return true; S.clearN++; if (S.clearN <= 3) return true; const x = S.people.find(o => o.id === q.p.id); if (x) E.log(S, `${x.name} came through the wait, still ${x.name}. Somebody exhaled.`, 'good'); return false; });
+      // no infection warning for someone who just came through the wait
+      S.queue = S.queue.filter(q => { if (q.k !== 'dmdwarn') return true; const x = S.people.find(o => o.id === q.p.id); return x && x.alive && !x.wait && x.dmd < 32 && !x.sealedOk; });
+    } catch (e) { }
+    return r;
+  };
 })();
