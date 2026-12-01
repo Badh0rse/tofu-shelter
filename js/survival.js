@@ -3508,3 +3508,75 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
   // --- 6. the autoplay advice only butchers when the food is really gone
   setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return; const ch0 = B.choose; B.choose = (S, c) => { if (c && c.key === 'body') { const n = E.needs(S).food, f = (E.forecast(S).food || 0); return S.res.food < n * 1.5 && f < n ? 2 : 0; } return ch0(S, c); }; }, 0);
 })();
+
+// ---------- Critics x3, round 4 fixes (2026-12-01, invented for DB's review):
+// threats raised by a card during the day still get a warning, the raid record counts what really happened,
+// full storerooms say so, Quarantine and the last days at 30+ are real choices, quests don't repeat forever.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+  const home = S => E.home(S).filter(p => p.alive && !p.sealed && !p.damned);
+
+  // --- 1. any threat raised during the day is announced before nightfall
+  const dc0 = E.decide;
+  E.decide = (S, i) => {
+    const r = dc0(S, i);
+    try { if (S.threat && !S.threat.known && !S.over && home(S).length) { S.threat.known = true; E.log(S, E.threatText(S.threat), 'bad'); if (!S.queue.some(q => q.k === 'threat')) S.queue.push({ k: 'threat', p: {} }); } } catch (e) { }
+    return r;
+  };
+  // the raid record: a fight you play counts as held unless it was lost
+  if (E.Q && E.Q.back) {
+    const qb = E.Q.back;
+    E.Q.back = S => {
+      const q = S.quest, defend = q && q.defend, failed = q && q.rep && q.rep.failed;
+      const n0 = (S.raidHist || []).length;
+      const r = qb(S);
+      try { if (defend && S.raidHist && S.raidHist.length > n0) S.raidHist[S.raidHist.length - 1].fell = !!failed; } catch (e) { }
+      return r;
+    };
+  }
+
+  // --- 2. a full storeroom says so
+  const capCheck = S => {
+    const caps = E.storeCaps(S); S.capTold = S.capTold || {};
+    ['food', 'water', 'meds', 'rounds'].forEach(k => {
+      if (caps[k] == null || (S.res[k] || 0) < caps[k] - .5 || S.day - (S.capTold[k] ?? -99) < 20) return;
+      S.capTold[k] = S.day;
+      E.log(S, `The ${D.RES_NAME[k].toLowerCase()} store is full at ${Math.round(caps[k])}. Anything more is left behind or spoils. Trade it at the caravan, or build storage.`, '');
+    });
+  };
+
+  // --- 3. Quarantine as a card with a button, and a real choice at 30+
+  EV.buildq = {
+    view: S => { const slot = (S.slots || []).find(s => !E.roomAt(S, s.row, s.col) && E.reachable(S, s.row, s.col)), cost = D.ROOMS.quarantine ? D.ROOMS.quarantine.build : 20; return { title: 'One cell is not enough', text: `There ${E.cells(S) === 1 ? 'is one Quarantine cell' : `are ${E.cells(S)} Quarantine cells`} for ${E.humans(S).length} people. When two people reach 32 on the same night, one of them waits in the bunks, next to everyone else.`, art: {}, choices: slot ? [`${S.res.scrap < cost ? '~' : ''}Build another Quarantine (${cost} scrap)`, 'Not now'] : ['There is no room to build one. Not now'] }; },
+    pick: (S, p, i) => { if (i !== 0) return; const slot = (S.slots || []).find(s => !E.roomAt(S, s.row, s.col) && E.reachable(S, s.row, s.col)); if (slot && E.build(S, 'quarantine', slot)) E.log(S, 'Another Quarantine cell, bolted and scrubbed.', 'good'); },
+  };
+  if (EV.dmdwarn) {
+    const dv = EV.dmdwarn.view, dp = EV.dmdwarn.pick;
+    EV.dmdwarn.view = (S, p) => { const v = dv(S, p); const x = S.people.find(o => o.id === p.id && o.alive); if (x && !v.choices.some(c => /road/.test(c))) { p.roadIdx = v.choices.length; v.choices = v.choices.concat([`Let ${x.name} take the road, before it happens`]); } return v; };
+    EV.dmdwarn.pick = (S, p, i) => { if (p.roadIdx != null && i === p.roadIdx) { const x = S.people.find(o => o.id === p.id && o.alive); if (x) { E.kill(S, x, 'Walked out into the rain before the end. Nobody stopped them.'); E.log(S, `${x.name} hugged everyone at the hatch, took a pack and a lamp, and walked up the road without looking back.`, 'bad'); } return; } return dp(S, p, i); };
+  }
+
+  // --- 4. quests don't repeat forever
+  if (E.Q && E.Q.available) { const qa = E.Q.available; E.Q.available = S => qa(S).filter(q => ((S.qcount || {})[q.k] || 0) < 5); }
+
+  // --- 5. small honesty fixes
+  if (EV.refugees && EV.refugees.make) { const rm = EV.refugees.make; EV.refugees.make = S => { const r = rm(S); if (r.n < 2) r.n = 2; return r; }; }
+
+  const ed = E.endDay;
+  E.endDay = S => {
+    const q0 = S.queue.length;
+    const r = ed(S);
+    try {
+      if (S.over) return r;
+      capCheck(S);
+      // a clue card past the third piece is not shown again
+      S.queue = S.queue.filter((q, i) => { if (i < q0 || q.k !== 'note' || !/\(3 of 3 pieces\.\)/.test((q.p && q.p.text) || '')) return true; if (S.clue3) return false; S.clue3 = 1; return true; });
+      // nobody dragged away on the road gets a body card
+      S.queue.forEach(q => { if (q.k === 'body' && q.p && q.p.ids) q.p.ids = q.p.ids.filter(id => { const o = S.people.find(x => x.id === id); return !(o && /taken|dragged|road|carried off|left behind|walked out|went with/i.test(o.why || '')); }); });
+      S.queue = S.queue.filter(q => q.k !== 'body' || !q.p || !q.p.ids || q.p.ids.length);
+      // Quarantine nudge becomes a card every 40 days
+      if (E.cells && E.cells(S) < Math.ceil(E.humans(S).length / 12) && S.day > 40 && S.day - (S.bqAsk ?? -99) >= 40) { S.bqAsk = S.day; S.queue.push({ k: 'buildq', p: {} }); }
+    } catch (e) { }
+    return r;
+  };
+})();
