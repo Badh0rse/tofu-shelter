@@ -3438,3 +3438,73 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
     return r;
   };
 })();
+
+// ---------- Critics x3, round 3 fixes (2026-12-01, invented for DB's review):
+// after the 11th Hour the surface is closed, sealed people stay sealed, bodies are named once,
+// raids you fight yourself count in the history, and the mid-year stores are tighter.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+  const home = S => E.home(S).filter(p => p.alive && !p.sealed && !p.damned);
+  const list = a => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0] || '');
+
+  // --- 1. after the 11th Hour: nobody goes up, nobody comes in
+  const sr0 = E.startRun;
+  E.startRun = (S, siteId, ids, ...a) => {
+    if (S.stayed || S.day > 365) return false;
+    ids = (ids || []).filter(id => { const p = S.people.find(o => o.id === id); return p && p.alive && !p.sealed && !p.away; });
+    if (!ids.length) return false;
+    return sr0(S, siteId, ids, ...a);
+  };
+  if (E.Q && E.Q.available) { const qa = E.Q.available; E.Q.available = S => (S.stayed || S.day > 365 ? [] : qa(S)); }
+
+  // the epilogue names the people who are really there at the end
+  if (E.END) Object.values(E.END).forEach(e => {
+    const x0 = e.x;
+    e.x = S => String(x0(S)).replace(/"Day 365\. We are still (counting|here)\."/, m => `"Day ${S.day}. We are still here."`).replace(/(\d+) of you were still breathing on the last day\./, () => `${E.humans(S).filter(o => o.alive).length} of you were still breathing on the last day.`);
+  });
+
+  // --- 2. bodies are named once; nobody dead gets a 32 card
+  const cur0 = E.current;
+  E.current = S => {
+    const q = S.queue[0];
+    if (q && q.k === 'body' && q.p && q.p.ids) q.p.ids = [...new Set(q.p.ids)];
+    if (q && q.k === 'at32' && q.p && q.p.id && !S.people.some(o => o.id === q.p.id && o.alive) && S.queue.length > 1) S.queue.shift();
+    return cur0(S);
+  };
+
+  // --- 3. tighter stores from mid-year
+  const sc0 = E.storeCaps;
+  E.storeCaps = S => { const c = sc0(S); if (!S || (S.day || 0) < 90) return c; return Object.assign({}, c, { food: Math.round(c.food * .8), rounds: Math.round(c.rounds * .75) }); };
+
+  // --- 4. raids you fight yourself count in the history
+  if (E.Q && E.Q.back) {
+    const qb = E.Q.back;
+    E.Q.back = S => {
+      const q = S.quest, defend = q && q.defend, before = (S.memorial || []).length;
+      const r = qb(S);
+      try {
+        if (defend && !S.quest) {
+          const dead = (S.memorial || []).slice(before).filter(m => !m.dog).length, g = S.rooms.find(x => x.type === 'gate');
+          (S.raidHist = S.raidHist || []).push({ d: S.day, g: g ? E.workers(S, g).length : 0, fell: dead > 0 }); S.raidHist = S.raidHist.slice(-6);
+        }
+      } catch (e) { }
+      return r;
+    };
+  }
+
+  // --- 5. more Quarantine cells as the shelter grows
+  const ed = E.endDay;
+  E.endDay = S => {
+    const r = ed(S);
+    try {
+      if (S.over) return r;
+      if (S.stayed || S.day > 365) S.queue = S.queue.filter(q => !['found_survivors', 'signal', 'gatecomer', 'caravan', 'toll', 'knocks', 'mercenary'].includes(q.k));
+      const cells = E.cells ? E.cells(S) : 0, want = Math.ceil(E.humans(S).length / 12);
+      if (cells < want && S.day - (S.cellTold ?? -99) >= 30 && S.day > 30) { S.cellTold = S.day; E.log(S, `One Quarantine cell for ${E.humans(S).length} people. When two people hit 32 on the same night, one of them waits in the bunks. Build another Quarantine.`, 'bad'); }
+    } catch (e) { }
+    return r;
+  };
+
+  // --- 6. the autoplay advice only butchers when the food is really gone
+  setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return; const ch0 = B.choose; B.choose = (S, c) => { if (c && c.key === 'body') { const n = E.needs(S).food, f = (E.forecast(S).food || 0); return S.res.food < n * 1.5 && f < n ? 2 : 0; } return ch0(S, c); }; }, 0);
+})();
