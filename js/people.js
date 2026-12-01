@@ -103,7 +103,7 @@
       if (k === 'comfort') { E.addRel(S, a, b, 6); b.stress = Math.max(0, b.stress - 2); }
       if (k === 'argue' || k === 'grudge') { const v = E.addRel(S, a, b, k === 'grudge' ? -6 : -8); E.addStress(S, a, 1); E.addStress(S, b, 1); if (v <= -60 && A.a <= 4 && Math.random() < .35) { b.hp = Math.max(1, b.hp - R(1, 3)); S.order = Math.max(0, (S.order ?? 55) - 3); note = `It came to blows. ${b.name} is bleeding.`; } }
       if (k === 'fear') { E.addRel(S, a, b, -5); E.addStress(S, a, 1); }
-      if (k === 'romance') { E.addRel(S, a, b, 10); S.couples.push([a.id, b.id]); note = `${a.name} and ${b.name} are together now. Everyone pretends not to notice.`; }
+      if (k === 'romance' && !(E.kinOf && E.kinOf(S, a, b))) { E.addRel(S, a, b, 10); S.couples.push([a.id, b.id]); note = `${a.name} and ${b.name} are together now. Everyone pretends not to notice.`; }
       if (k === 'mentor') { E.addRel(S, a, b, 3); b.xp += 3; }
       if (k === 'gossip') { S.order = Math.max(0, (S.order ?? 55) - 1); E.addRel(S, a, b, 2); }
       if (k === 'pray') { E.addRel(S, a, b, B.quirks.some(q => /pray|hymn/i.test(q)) || B.a >= 6 ? 4 : -3); b.stress = Math.max(0, b.stress - 1); }

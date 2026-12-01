@@ -3120,3 +3120,146 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
     return r;
   };
 })();
+
+// ---------- "Make it a better game" (2026-12-01, DB asked for all six, invented for DB's review):
+// a hard back half (upkeep grows, raiders steal, one crisis a season), stories that don't repeat,
+// cards that check who is alive and where, endings that are set up, and danger you can read.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const home = S => E.home(S).filter(p => p.alive && !p.sealed && !p.damned);
+  const alive = (S, id) => S.people.some(o => o.id === id && o.alive);
+  const list = a => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0] || 'nobody');
+
+  // ===== 1. the second half stays hard
+  // more mouths cost more as the year wears on: rations, repairs, heat
+  const nd0 = E.needs;
+  E.needs = S => { const n = nd0(S); const f = 1 + Math.max(0, (S.day || 0) - 150) / 900; n.food *= f; n.water *= f; return n; };
+  // raiders who get past the Gate take a share of a fat storeroom
+  const steal = (S, raid) => {
+    const took = [];
+    [['food', 60], ['rounds', 60], ['meds', 15], ['fuel', 30]].forEach(([k, keep]) => { const v = S.res[k] || 0; if (v > keep) { const n = Math.round((v - keep) * .25); if (n > 0) { S.res[k] = v - n; took.push(`${n} ${D.RES_NAME[k].toLowerCase()}`); } } });
+    if (took.length) raid.p.stolen = took;
+  };
+  if (EV.raid) { const rv = EV.raid.view; EV.raid.view = (S, p) => { const v = rv(S, p); if (p.stolen && p.stolen.length && !/carried off/.test(v.text)) v.text += `\n\nOn the way out they carried off ${list(p.stolen)}. A full storeroom is a reason to come back.`; return v; }; }
+  // a crisis every season
+  const CRISIS = {
+    130: 'blight', 200: 'siege', 270: 'deluge', 330: 'fever',
+  };
+  EV.blight = {
+    view: S => ({ title: 'Grey blight', text: 'A grey fur is spreading across the Grow Beds, leaf by leaf. By tomorrow it will be in every tray. The old-timers say you burn it out or you live with it.', art: {}, choices: ['Burn the beds and replant (10 fuel, 10 scrap; no harvest for 5 days)', 'Live with it (the Grow Beds make half for 25 days)'] }),
+    pick: (S, p, i) => { if (i === 0 && S.res.fuel >= 10 && S.res.scrap >= 10) { S.res.fuel -= 10; S.res.scrap -= 10; S.blight = { until: S.day + 5, mult: 0 }; return E.log(S, 'The Grow Beds burned all night. The smoke tasted like bread.', 'bad'); } S.blight = { until: S.day + 25, mult: .5 }; E.log(S, 'The blight stays. The Grow Beds limp along at half.', 'bad'); },
+  };
+  EV.siege = {
+    view: S => { const fee = Math.round(S.res.food * .3 + 10), r = Math.round(S.res.rounds * .3 + 10); return { title: 'Camped on the road', text: `Trucks have been parked on the road since dawn, a dozen of them, with fires going. Nobody comes to the hatch. They are just waiting, and everyone knows what for.\n\nThey will come every night until they get what they want, or until there is nobody left to want it.`, art: {}, choices: [`${S.res.food < fee || S.res.rounds < r ? '~' : ''}Pay them to leave (${fee} food, ${r} rounds)`, 'Hold the Gate for three nights', 'Go dark and hope they lose interest (about 5 times in 10)'] }; },
+    pick: (S, p, i) => {
+      const fee = Math.round(S.res.food * .3 + 10), r = Math.round(S.res.rounds * .3 + 10);
+      if (i === 0 && S.res.food >= fee && S.res.rounds >= r) { S.res.food -= fee; S.res.rounds -= r; return E.log(S, 'The trucks left at noon. Somebody spat in the dirt where they had been.', 'bad'); }
+      if (i === 2 && Math.random() < .5) return E.log(S, 'Three days in the dark, whispering. On the fourth morning the road was empty.', 'good');
+      S.siege = S.day + 3; E.log(S, 'Everyone to the Gate. Three nights.', 'bad');
+    },
+  };
+  EV.deluge = {
+    view: S => ({ title: 'The water is coming in', text: 'Three days of black rain and the ground is full. Water is pouring through the walls of the lowest level, and it is rising faster than buckets can move it.', art: {}, choices: [`${S.res.scrap < 20 || S.res.fuel < 5 ? '~' : ''}Run the pumps all night and seal the walls (20 scrap, 5 fuel)`, 'Pull everyone up and let it take the bottom floor'] }),
+    pick: (S, p, i) => { if (i === 0 && S.res.scrap >= 20 && S.res.fuel >= 5) { S.res.scrap -= 20; S.res.fuel -= 5; return E.log(S, 'The pumps ran until the belts smoked. The floor held.', 'good'); } const low = Math.max(...S.rooms.map(r => r.row)); const rs = S.rooms.filter(r => r.row === low && r.type !== 'gate'); rs.forEach(r => { r.broken = true; }); E.log(S, `The lowest level is under black water. ${rs.length} room${rs.length === 1 ? ' is' : 's are'} broken.`, 'bad'); },
+  };
+  EV.fever = {
+    view: S => ({ title: 'A fever with no name', text: 'It came in with the last run. Sweats, then a rash like black lace, then the coughing. Three people have it this morning. By tonight it will be everyone who shares a bunk with them.', art: {}, choices: [`${S.res.meds < 15 || S.res.fuel < 10 ? '~' : ''}Burn the bedding and boil everything (15 Med supplies, 10 fuel)`, 'Ride it out'] }),
+    pick: (S, p, i) => { if (i === 0 && S.res.meds >= 15 && S.res.fuel >= 10) { S.res.meds -= 15; S.res.fuel -= 10; return E.log(S, 'Every blanket in the shelter went into the fire. It stopped at three.', 'good'); } home(S).forEach(o => { if (Math.random() < .4 && E.sicken) E.sicken(S, o, 'influenza'); }); E.log(S, 'The fever went through the bunks like a rumour.', 'bad'); },
+  };
+  const out0 = E.outputOf;
+  E.outputOf = (S, r, bo) => { let v = out0(S, r, bo); if (S.blight && S.day < S.blight.until && r.type === 'grow') v = Math.round(v * S.blight.mult * 10) / 10; return v; };
+
+  // ===== 2. stories don't repeat
+  const FLAVOR = ['birthday', 'sprout', 'letters', 'rainstop', 'mercenary', 'headcount', 'wallname', 'sleepwalk', 'polaroid', 'hum', 'cult', 'leak', 'drone', 'goodnight', 'spoiled', 'genfail', 'bitten', 'streak', 'hoarder', 'rats', 'wedding', 'quarrel', 'flood', 'rotnote', 'questmsg'];
+  const CAP = { found_survivors: 4, quarrel: 3, rotnote: 3, genfail: 3, questmsg: 3 };
+  // new late-year scenes, each once
+  const LATE = [
+    [160, 'The last coffee', 'Somebody found a jar of instant coffee in the lining of a dead man\'s coat on a run. There are maybe twenty spoonfuls in it. The whole shelter stood in line for one sip each, and nobody cheated, and that was the strangest part.'],
+    [190, 'A drawing on the wall', 'One of the kids drew the shelter on the wall of the Common Room in charcoal: every room, every person, stick figures with names under them. The dead are in it too, in a corner, holding hands. Nobody has had the heart to rub them out.'],
+    [235, 'The census', 'Somebody started a book: every name, where they came from, what they did before. It is already half full of people who are not here any more. Everyone takes a turn writing their own page.'],
+    [285, 'Snow', 'It snowed. Real snow, white for a whole hour before the black came back into it. People went up the ladder one at a time to stand in it and look up with their mouths open.'],
+    [345, 'Last letters', 'With the sky the way it is, people started writing letters to nobody. They are stacked in a biscuit tin by the hatch. The plan is to leave it on the surface, at the end, for whoever comes next.'],
+  ];
+
+  // ===== 3. every card checks who is alive and where
+  const DEATHK = ['body', 'passing', 'losses', 'lastnight', 'kept', 'note', 'raid', 'crime_mbody', 'crime_again', 'runreport', 'cleared', 'at32'];
+  const ids = p => { if (!p) return []; const out = []; ['id', 'a', 'b', 'who2', 'pid'].forEach(k => { if (typeof p[k] === 'number') out.push(p[k]); }); return out; };
+  const purge = S => { if (!S || !S.queue) return; S.queue = S.queue.filter(q => !(!DEATHK.includes(q.k) && EV[q.k] && ids(q.p).some(id => S.people.some(o => o.id === id) && !alive(S, id)))); };
+  const dc0 = E.decide;
+  E.decide = (S, i) => { const r = dc0(S, i); try { purge(S); } catch (e) { } return r; };
+  E.purgeCards = purge;
+  // family doesn't fall in love, and nobody does with a child
+  E.kinOf = (S, a, b) => {
+    if (!a || !b) return true;
+    if (a.mom === b.id || a.dad === b.id || b.mom === a.id || b.dad === a.id) return true;
+    if ((a.mom && a.mom === b.mom) || (a.dad && a.dad === b.dad)) return true;
+    const la = E.life ? E.life(a) : null, lb = E.life ? E.life(b) : null;
+    if ((la && la.age < 18) || (lb && lb.age < 18)) return true;
+    if (a.cameWith === b.id || b.cameWith === a.id) return true;
+    return false;
+  };
+  // dogs are introduced when they arrive
+  const nd = E.newDog;
+  if (nd) E.newDog = (S, o = {}) => { const d = nd(S, o); if (!o.born || o.born < S.day) E.log(S, `${d.name}, a ${d.breed}, has a place by the stove now.`, 'good'); return d; };
+
+  // ===== 4. endings are set up, and the last night is a real night
+  const OMEN = [
+    [120, S => ({ title: 'Lights over the hills', text: 'Three lights crossed the sky last night, slow and in a line, then stopped dead and went out one by one. They were not planes. Nobody has seen a plane in a year. Somebody wrote the time on the wall, just in case it matters.' })],
+    [215, S => (S.qoff ? { title: 'The dead radio hums', text: 'The radio you pulled apart hummed last night, with no batteries in it. Ten short tones, then nothing. Nobody wants to say what that sounded like.' } : { title: 'Ten', text: 'Q.U.E.S.T. counted out loud on the radio last night, slowly, from one to ten, and named a place after each number. Soa. Mergos. Aos. Osav. When somebody asked her why, she said "So you will know where you are, if it comes to that."' })],
+    [305, S => ({ title: 'Somebody else is listening', text: 'There is a second signal under the static now, on a band nobody uses: a slow pulse, like a lighthouse, in a code nobody knows. It started the night the first debris came down. It is getting closer.' })],
+  ];
+  EV.lastnight2 = {
+    view: S => { const h = home(S); return { title: 'The last night', text: `Tomorrow it lands. There are ${h.length} of you: ${list(h.map(o => o.name))}.\n\nNobody is working. The lamps are all on, because what is the fuel for now. Somebody is reading the census book out loud, every page, the living and the dead.\n\nWhere do you spend it?`, art: {}, choices: ['Together in the Common Room, telling the old stories', 'On the Gate, watching the sky until the end', 'Down in the deepest room, holding on'] }; },
+    pick: (S, p, i) => { S.lastNight = i; E.log(S, ['Everybody told one story. Nobody told a sad one.', 'They watched it fill the sky. Nobody looked away.', 'They held hands in the deepest room and counted heartbeats.'][i], 'good'); },
+  };
+  if (E.END) Object.values(E.END).forEach(e => { const x0 = e.x; e.x = S => { let t = x0(S); if (S.qoff) t = t.replace('"Day 365. We are still counting."', '"Day 365. We are still here."'); if (S.lastNight != null) t += `\n\n${['They spent the last night in the Common Room, telling stories.', 'They spent the last night on the Gate, watching it come.', 'They spent the last night in the deepest room, holding on to each other.'][S.lastNight]}`; return t; }; });
+
+  // ===== 5. danger you can read
+  if (EV.threat) {
+    const tv = EV.threat.view;
+    EV.threat.view = (S, p) => {
+      const v = tv(S, p);
+      try {
+        const g = S.rooms.find(r => r.type === 'gate'), guards = g ? E.workers(S, g).length : 0, hum = E.humans(S).length;
+        const est = (Math.max(guards, 1) * 1.35 + Math.min(S.day, 220) * .018 + Math.max(0, Math.min(S.day, 200) - 60) * .008 + Math.max(0, hum - 12) * .3) * E.dif(S).raidB;
+        const defs = g && E.hasDef ? ['alarm', 'traps', 'door', 'flood', 'turret'].filter(k => E.hasDef(g, k)).length : 0;
+        const power = guards * 1.6 + defs * 1.2 + (S.barricadeDay === S.day ? 2 : 0);
+        const word = est <= power ? 'The Gate should hold, if nobody makes a mistake.' : est <= power * 1.5 ? 'It will be close. One more on the Gate, or a barricade, would change it.' : 'They outnumber what you have on the Gate. Barricade it, or put more people on it.';
+        if (!/should hold|will be close|outnumber what you have/.test(v.text)) v.text += `\n\nSizing them up: ${word}`;
+      } catch (e) { }
+      return v;
+    };
+  }
+
+  // ===== the night
+  const ed = E.endDay;
+  E.endDay = S => {
+    const q0 = S.queue.length;
+    const r = ed(S);
+    try {
+      // raiders take a share when the Gate falls
+      const raid = S.queue.find(q => q.k === 'raid' && q.p && q.p.breached && !q.p.stolen);
+      if (raid && S.day > 60) steal(S, raid);
+      if (S.over) return r;
+      // flavor cards: once (or a few times) a game
+      S.evN = S.evN || {};
+      S.queue = S.queue.filter((q, i) => {
+        if (i < q0 || !FLAVOR.includes(q.k)) return true;
+        const n = S.evN[q.k] || 0; if (n >= (CAP[q.k] || 1)) return false; S.evN[q.k] = n + 1; return true;
+      });
+      // shakes: after two cards, the rest are a line in the log
+      S.shakeN = S.shakeN || 0;
+      S.queue = S.queue.filter((q, i) => { if (i < q0 || q.k !== 'shakes') return true; S.shakeN++; if (S.shakeN <= 2) return true; const x = S.people.find(o => o.id === q.p.id && o.alive); if (x) { x.exh += 1; E.addStress(S, x, 1); E.log(S, `${x.name} can't stop shaking now either.`, 'bad'); } return false; });
+      // the seasonal crises
+      if (CRISIS[S.day] && !S.queue.some(q => q.k === CRISIS[S.day])) S.queue.push({ k: CRISIS[S.day], p: {} });
+      if (S.siege && S.day <= S.siege && home(S).length) S.threat = { groups: ['human'], known: true, siege: 1 };
+      // late scenes and omens
+      LATE.forEach(([d, t, x]) => { if (S.day === d) S.queue.push({ k: 'note', p: { title: t, text: x, art: {} } }); });
+      OMEN.forEach(([d, f]) => { if (S.day === d) S.queue.push({ k: 'note', p: Object.assign({ art: {} }, f(S)) }); });
+      if (S.day === 364 && home(S).length) S.queue.push({ k: 'lastnight2', p: {} });
+      purge(S);
+    } catch (e) { }
+    return r;
+  };
+})();

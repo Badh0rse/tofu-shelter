@@ -538,3 +538,5 @@ button:focus{outline:none}
 .room.dark { filter: brightness(.55) saturate(.6); }
 
 .endtx{white-space:pre-line}
+
+.dmdn{font-style:normal;color:#ff6a5a;font-size:10px;font-weight:700}
