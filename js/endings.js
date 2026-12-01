@@ -69,7 +69,7 @@
       if (c === 'sim') return E.finish(S, r >= 10 ? 'aos' : r >= 6 ? 'scatter' : r >= 3 ? 'loop' : 'hallway');
       if (c === 'fold') return E.finish(S, r >= 9 ? 'merge' : r >= 5 ? 'seams' : 'torn');
       if (c === 'creek') return E.finish(S, 'creek');
-      if (c === 'ships') { const L = E.leader && E.leader(S), talk = L ? E.rollSkill(L, 'negotiation', 7).succ : 0; return E.finish(S, E.d10() + talk * 2 >= 6 ? 'fleet' : 'harvest'); }
+      if (c === 'ships') { const L = E.leader && E.leader(S), talk = L ? E.rollSkill(L, 'negotiation', 7).succ : 0; return E.finish(S, E.d10() + talk * 2 + (S.mastDone ? 6 : 0) >= 6 ? 'fleet' : 'harvest'); }
       S.score += 500; S.stayed = S.day; E.say(S, 'Below', 'You switched her off for the last time. Then you went down to the deepest room you have, and listened to the sky come apart.', { u: 'card_at32' });
     },
   };

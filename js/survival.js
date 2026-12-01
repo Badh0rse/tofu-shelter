@@ -3957,3 +3957,114 @@ setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return;
     EV.buildq.pick = (S, p, i) => { const slot = (S.slots || []).find(s => !E.roomAt(S, s.row, s.col) && E.reachable(S, s.row, s.col)); if (!slot && i === 0) { if (E.dig(S)) E.log(S, 'A new level, dug for a Quarantine that does not exist yet.', 'good'); return; } return bp(S, p, i); };
   }
 })();
+
+// ---------- The testers' top three (2026-12-01, DB said "yes", invented for DB's review):
+// 1. the girl in the yellow raincoat is a stalker you can finally hunt, 2. three boss nights a year with
+// scouting and a chosen counter, 3. Heat you can see, and a Signal Mast that turns surplus into a better ending.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const home = S => E.home(S).filter(p => p.alive && !p.sealed && !p.damned);
+  const fighters = S => home(S).slice().sort((a, b) => Math.max(E.pool(b, 'melee'), E.pool(b, 'ranged')) - Math.max(E.pool(a, 'melee'), E.pool(a, 'ranged')));
+
+  // ===== 1. the girl in the yellow raincoat
+  const gr0 = E.girlRoad;
+  if (gr0) E.girlRoad = (S, team, site, rep) => { if (S.girlDead) return; return gr0(S, team, site, rep); };
+  const SIGNS = [
+    'Small wet footprints on the ladder this morning, going up to the hatch and back down again. Nobody small lives here.',
+    'Somebody found a yellow thread caught on the hatch bolt, on the inside.',
+    'A child\'s drawing was pushed under the hatch in the night: the shelter, every room, and stick figures. Some of them are crossed out. The names are right.',
+    'Humming in the vent shaft, the same four notes, for an hour before dawn.',
+  ];
+  EV.girlhunt = {
+    view: S => { const t = fighters(S).slice(0, 3); return { title: 'You know where she sleeps', text: `She has taken ${S.girlTaken || 0} of yours. The last runners saw where she goes when the rain stops: a drainage tunnel under the old overpass, lined with coats. Some of them you recognise.\n\nThree fighters could go in at noon, when she sleeps. If they fail, she will know who sent them.`, art: {}, choices: t.length >= 3 ? [`Send ${t.map(o => o.name).join(', ').replace(/, ([^,]*)$/, ' and $1')} to end her (Melee or Ranged, DR 8, need 4 successes)`, 'Leave her be. For now'] : ['Leave her be. There are not enough fighters'] }; },
+    pick: (S, p, i) => {
+      const t = fighters(S).slice(0, 3); if (i !== 0 || t.length < 3) { S.girlHuntAsk = S.day; return; }
+      let succ = 0; const rolls = t.map(o => { const sk = E.pool(o, 'ranged') > E.pool(o, 'melee') ? 'ranged' : 'melee', r = E.rollSkill(o, sk, 8); succ += r.succ; return `${o.name} ${r.dice.join(' ')}`; });
+      if (succ >= 4) { S.girlDead = 1; home(S).forEach(o => { o.stress = Math.max(0, o.stress - 2); }); return E.say(S, 'The tunnel under the overpass', `(${rolls.join('; ')}: ${succ} successes.)\n\nShe was asleep in a nest of coats, small and curled up like any child. She woke when they were close. It took all three of them, and it took a long time.\n\nThey burned the coats. They brought one back, a little yellow raincoat, and hung it on the Wall with the names. Nobody has heard humming in the vents since.`); }
+      const v = t[t.length - 1]; E.kill(S, v, 'Taken by the girl in the yellow raincoat, in her own tunnel'); S.girlTaken = (S.girlTaken || 0) + 1; S.girlHuntAsk = S.day;
+      t.filter(o => o !== v).forEach(o => E.addStress(S, o, 3));
+      E.say(S, 'The tunnel under the overpass', `(${rolls.join('; ')}: ${succ} successes, 4 needed.)\n\nThe tunnel went further back than it should have. When the lamps went out, ${v.name} was at the back. The other two came home. They do not talk about what they heard.`);
+    },
+  };
+
+  // ===== 2. boss nights
+  const BOSS = [120, 220, 320];
+  EV.bossintel = {
+    view: (S, p) => {
+      const kind = p.kind || (p.kind = pick(['human', 'human', 'machine', 'infected']));
+      const what = kind === 'human' ? 'a war band: forty, maybe fifty, with trucks and a man who gives orders through a megaphone' : kind === 'machine' ? 'machines in a column, the big ones in front, moving in a straight line toward you' : 'a horde of the turned, hundreds, moving like one animal';
+      const g = S.rooms.find(r => r.type === 'gate'), n = g ? E.workers(S, g).length : 0;
+      return { title: 'Scouts are back: something big', text: `The scouts saw it two days out: ${what}. It will reach you the night after tomorrow. This is not a raid. This is a siege that wants to end you.\n\nThe Gate has ${n} on it. You have time to prepare one thing properly.`, art: {}, choices: [`${S.res.scrap < 15 ? '~' : ''}Trap the approach: pits, wire and spikes (15 scrap; fewer reach the Gate)`, `${S.res.rounds < 40 ? '~' : ''}Arm everyone and put every fighter on the Gate (40 rounds; no work that day)`, `${S.res.scrap < 20 ? '~' : ''}Reinforce the Gate with steel and concrete (20 scrap; the Gate holds longer)`, 'Hide and hope they pass (it might work)'] };
+    },
+    pick: (S, p, i) => {
+      S.boss = { day: S.day + 2, kind: p.kind, prep: i };
+      if (i === 0 && S.res.scrap >= 15) S.res.scrap -= 15;
+      if (i === 1 && S.res.rounds >= 40) S.res.rounds -= 40;
+      if (i === 2 && S.res.scrap >= 20) S.res.scrap -= 20;
+      E.log(S, ['Everyone dug pits and strung wire along the road until their hands bled.', 'Every gun in the shelter was cleaned, loaded and given to somebody.', 'Steel plate went up behind the Gate, bolted into fresh concrete.', 'The plan is to be silent and small. Nobody likes the plan.'][i] || '', '');
+    },
+  };
+  let bossMult = 1;
+  const pf0 = E.pickFoes;
+  E.pickFoes = (groups, level, budget, maxN) => pf0(groups, level, Math.max(2, Math.round(budget * bossMult)), bossMult > 1 ? Math.max(maxN || 10, 14) : maxN);
+
+  // ===== 3. Heat you can see, and the Signal Mast
+  const heatWord = S => { const l = E.lure ? E.lure(S) : 0; return l >= .66 ? 'high' : l >= .33 ? 'rising' : 'low'; };
+  if (EV.threat) { const tv = EV.threat.view; EV.threat.view = (S, p) => { const v = tv(S, p); if (!/Heat:/.test(v.text)) v.text += `\n\nHeat: ${heatWord(S)}. The fuller the storeroom looks from outside, the more comes, and the bigger.`; return v; }; }
+  const MAST = [
+    { n: 'the base', cost: { scrap: 40, fuel: 20 }, t: 'A steel base sunk into the rubble above the hatch, wired to the Generator.' },
+    { n: 'the tower', cost: { scrap: 50, food: 40 }, t: 'A tower of scaffold and car frames, thirty feet into the black rain. The people who built it ate double for a week.' },
+    { n: 'the transmitter', cost: { scrap: 40, meds: 15, fuel: 20 }, t: 'A transmitter built from every radio, phone and baby monitor you own, pointed straight up.' },
+  ];
+  EV.mast = {
+    view: (S, p) => {
+      const st = S.mast || 0, m = MAST[st], can = Object.entries(m.cost).every(([k, v]) => (S.res[k] || 0) >= v);
+      return { title: `The Signal Mast: ${m.n}`, text: `${st === 0 ? 'Somebody has a plan for everything piling up in the storeroom. Build a mast above the shelter, tall enough to reach whatever is answering the second signal in the sky.\n\n' : ''}${m.t}\n\nStage ${st + 1} of 3 costs ${Object.entries(m.cost).map(([k, v]) => `${v} ${D.RES_NAME[k].toLowerCase()}`).join(', ')}. A finished mast makes it far likelier that whoever is up there comes for you when the 11th Hour falls.`, art: {}, choices: [`${can ? '' : '~'}Build ${m.n}`, 'Not yet'] };
+    },
+    pick: (S, p, i) => {
+      if (i !== 0) { S.mastAsk = S.day; return; }
+      const st = S.mast || 0, m = MAST[st]; if (!Object.entries(m.cost).every(([k, v]) => (S.res[k] || 0) >= v)) return;
+      Object.entries(m.cost).forEach(([k, v]) => { S.res[k] -= v; });
+      S.mast = st + 1; S.mastAsk = S.day;
+      if (S.mast >= 3) { S.mastDone = 1; E.say(S, 'The mast is finished', 'They switched it on at midnight. Every light in the shelter dimmed. For one second the static on every radio went silent, and then something very far away answered, on the same frequency, three times.'); }
+      else E.log(S, `The Signal Mast: ${m.n} is done. ${3 - S.mast} stage${3 - S.mast === 1 ? '' : 's'} to go.`, 'good');
+    },
+  };
+
+  const ed = E.endDay;
+  E.endDay = S => {
+    const m0 = (S.memorial || []).length;
+    bossMult = 1;
+    if (S.boss && S.boss.day === S.day + 1 && !S.boss.done) {
+      bossMult = [1.35, 1.5, 1.4, 1.7][S.boss.prep ?? 3] * (S.boss.prep === 3 && Math.random() < .45 ? 0 : 1);
+      if (bossMult === 0) { S.boss.done = 1; S.threat = null; E.log(S, 'They passed. All night the trucks went by on the road above, and in the morning the road was empty.', 'good'); bossMult = 1; }
+      else { S.threat = { groups: S.boss.kind === 'machine' ? ['machine'] : S.boss.kind === 'infected' ? ['infected'] : ['human'], known: true, boss: 1 }; if (S.boss.prep === 1) { const g = S.rooms.find(r => r.type === 'gate'); fighters(S).slice(0, 8).forEach(o => { if (g) E.assign(S, o, g); }); S.tiredDay = S.day + 1; } }
+    }
+    let r;
+    try { r = ed(S); } finally { if (S.boss && bossMult > 1) S.boss.done = 1; bossMult = 1; }
+    try {
+      // girl: count who she has taken, and leave signs after
+      const taken = (S.memorial || []).slice(m0).filter(m => /girl in the yellow raincoat/.test(m.why || '')).length;
+      if (taken) { S.girlTaken = (S.girlTaken || 0) + taken; S.girlSignDay = S.day + 2 + Math.floor(Math.random() * 4); }
+      if (S.over) return r;
+      if (S.girlSignDay === S.day && !S.girlDead) E.log(S, SIGNS[(S.girlTaken || 1) % SIGNS.length], 'bad');
+      if (!S.girlDead && (S.girlTaken || 0) >= 2 && S.day >= 150 && S.day - (S.girlHuntAsk ?? -99) >= 40 && !S.stayed) S.queue.push({ k: 'girlhunt', p: {} });
+      // boss scouting two days out
+      if (BOSS.includes(S.day + 2) && !S.stayed && home(S).length) S.queue.push({ k: 'bossintel', p: {} });
+      // Heat warning once a fortnight when it is high
+      if (E.lure && E.lure(S) >= .66 && S.day - (S.heatTold ?? -99) >= 14) { S.heatTold = S.day; E.log(S, 'Heat is high: the storeroom is so full the smell carries on the wind. More things will come, and bigger. Spend it, trade it, or put it into the mast.', 'bad'); }
+      // the mast, offered when the stores are full enough
+      if (!S.mastDone && S.day >= 120 && S.day < 360 && S.day - (S.mastAsk ?? -99) >= 12 && E.lure && E.lure(S) >= .4) S.queue.push({ k: 'mast', p: {} });
+    } catch (e) { }
+    return r;
+  };
+
+  // the autoplay advice: hunt when strong, build the mast when it can, prep for bosses sensibly
+  setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return; const ch0 = B.choose; B.choose = (S, c) => {
+    if (c && c.key === 'mast') return c.choices[0][0] === '~' ? 1 : 0;
+    if (c && c.key === 'girlhunt') return c.choices.length > 1 && fighters(S).slice(0, 3).every(o => o.level >= 6) ? 0 : c.choices.length - 1;
+    if (c && c.key === 'bossintel') { const i = [0, 2, 1].find(j => c.choices[j] && c.choices[j][0] !== '~'); return i == null ? 3 : i; }
+    return ch0(S, c);
+  }; }, 0);
+})();
