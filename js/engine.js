@@ -746,6 +746,7 @@
   E.threatText = t => (t.groups.includes('human') ? 'Armed people on the road. They will be here tonight.' : t.groups.includes('machine') ? 'Machines moving this way. They will be here tonight.' : 'Infected are gathering outside. They will come tonight.');
   function nightAttack(S) {
     if (!S.threat) return;
+    const under0 = S.threat.underTold ? !!S.threat.under : null;
     const groups = S.threat.groups, team = humansAtHome(S), meanL = team.length ? Math.round(team.reduce((a, p) => a + p.level, 0) / team.length) : 1;
     S.threat = null;
     const L = clamp(Math.min(E.foeLevel(S), meanL), 1, 10), surge = S.day > 20 && Math.random() < .15 ? 1.7 : 1;
@@ -754,7 +755,7 @@
     const foes = E.pickFoes(groups, L, budget, 10);
     if (!foes.length) return;
     let fights = [], rest = foes, breached = false;
-    const tunnel = S.day > 25 && S.rooms.some(r => r.row >= 2) && !groups.includes('machine') && !groups.includes('human') && (S.threat && S.threat.underTold ? !!S.threat.under : Math.random() < .18);
+    const tunnel = S.day > 25 && S.rooms.some(r => r.row >= 2) && !groups.includes('machine') && !groups.includes('human') && (under0 !== null ? under0 : Math.random() < .18);
     if (guards.length && !tunnel && foes.length <= 2 && guards.length >= 2) { const f = E.fight(S, guards, foes, { where: 'the Gate' }); S.stat.raids++; push(S, 'raid', { kind: 'Scouts at the Gate. The watch handled it.', foes: foes.map(x => ({ n: x.n, art: x.art })), fights: [f], breached: false, broke: 0 }); return; }
     if (guards.length && !tunnel) { // you fight this one yourself in the morning
       if (S.gateBonus) guards.forEach(p => { p.xp += 1; });

@@ -2840,7 +2840,7 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
       const c = S.murder;
       if (c && !c.done) { const k = S.people.find(o => o.id === c.id); if (k && !k.alive) { c.done = 1; S.murderDone = 1; S.queue.push({ k: 'note', p: { title: 'The nights went quiet', text: `Nobody has been hurt in the dark since ${k.name} died. Nobody says it out loud. Somebody took ${k.name}'s name off the wall of the dead and wrote it again, smaller, at the very bottom, apart from the others.`, art: {} } }); } }
       dmdCheck(S); season(S);
-      if (S.threat && !S.threat.underTold && S.threat.groups && !S.threat.groups.includes('human') && !S.threat.groups.includes('machine') && S.rooms.some(x => x.row >= 2) && S.day > 25) { S.threat.underTold = 1; S.threat.under = Math.random() < .5 ? 1 : 0; }
+      if (S.threat && !S.threat.underTold && S.threat.groups && !S.threat.groups.includes('human') && !S.threat.groups.includes('machine') && S.rooms.some(x => x.row >= 2) && S.day > 25) { S.threat.underTold = 1; S.threat.under = Math.random() < .18 ? 1 : 0; }
     } catch (e) { }
     return r;
   };
@@ -3332,7 +3332,7 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
         if (!S.queue.some(q => q.k === 'threat')) S.queue.push({ k: 'threat', p: {} });
       }
       // diggers are sized up on the warning, so the concrete is on offer
-      if (S.threat && !S.threat.underTold && S.threat.groups && !S.threat.groups.includes('human') && !S.threat.groups.includes('machine') && S.rooms.some(x => x.row >= 2) && S.day > 25) { S.threat.underTold = 1; S.threat.under = Math.random() < .4 ? 1 : 0; }
+      if (S.threat && !S.threat.underTold && S.threat.groups && !S.threat.groups.includes('human') && !S.threat.groups.includes('machine') && S.rooms.some(x => x.row >= 2) && S.day > 25) { S.threat.underTold = 1; S.threat.under = Math.random() < .18 ? 1 : 0; }
       // cooldowns
       S.coolT = S.coolT || {};
       S.queue = S.queue.filter((q, i) => { if (i < q0 || !COOL[q.k]) return true; if (S.day - (S.coolT[q.k] ?? -999) < COOL[q.k]) return false; S.coolT[q.k] = S.day; return true; });
@@ -3580,3 +3580,77 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
     return r;
   };
 })();
+
+// ---------- Critics x3, round 5 fixes (2026-12-01, invented for DB's review):
+// the raid record counts every raid, Quarantine counts its real cells, people near 32 stay home,
+// antibiotics can be traded, temperament lines and barks don't loop, and Hollow Creek is foreshadowed.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+  const home = S => E.home(S).filter(p => p.alive && !p.sealed && !p.damned);
+
+  // --- 1. the raid record: every raid counts, every breach counts
+  const BREACH = /got past the Gate|Something got in|dug up through the floor|The Gate fell|tore through the shelter/;
+  const lg0 = E.log;
+  E.log = (S, t, k) => { try { if (S && BREACH.test(String(t)) && S.breachDay !== S.day) { S.breachDay = S.day; S.breachN = (S.breachN || 0) + 1; } } catch (e) { } return lg0(S, t, k); };
+  if (EV.threat) {
+    const tv = EV.threat.view;
+    EV.threat.view = (S, p) => {
+      const v = tv(S, p);
+      const n = (S.stat && S.stat.raids) || 0, fell = Math.min(n, S.breachN || 0), g = S.rooms.find(r => r.type === 'gate'), on = g ? E.workers(S, g).length : 0;
+      const word = n ? `${n} raid${n === 1 ? '' : 's'} so far: the Gate held ${n - fell} time${n - fell === 1 ? '' : 's'} and fell ${fell}. Tonight it has ${on} on it.` : `This is the first. Tonight the Gate has ${on} on it.`;
+      v.text = String(v.text).replace(/\n\nSizing them up: [^\n]*/, `\n\nSizing them up: ${word}`);
+      return v;
+    };
+  }
+
+  // --- 2. Quarantine counts its real cells
+  const lg1 = E.log;
+  E.log = (S, t, k) => { t = String(t); if (/^One Quarantine cell for \d+ people\./.test(t)) { const c = E.cells ? E.cells(S) : 1; t = t.replace(/^One Quarantine cell for/, `${c === 1 ? 'One Quarantine cell' : `${c} Quarantine cells`} for`); } return lg1(S, t, k); };
+
+  // --- 3. nobody at 26 or more goes out on a run, if someone else can
+  const sr0 = E.startRun;
+  E.startRun = (S, siteId, ids, ...a) => {
+    const all = (ids || []).map(id => S.people.find(o => o.id === id)).filter(Boolean), ok = all.filter(p => p.dmd < 26);
+    if (ok.length && ok.length < all.length) { all.filter(p => p.dmd >= 26).forEach(p => E.log(S, `${p.name} stayed behind. At ${p.dmd} of 32, one more soaking could be the last.`, '')); ids = ok.map(p => p.id); }
+    return sr0(S, siteId, ids, ...a);
+  };
+
+  // --- 4. antibiotics have a use: the caravan takes them
+  if (EV.caravan) {
+    const cv = EV.caravan.view, cp = EV.caravan.pick;
+    EV.caravan.view = (S, p, E2) => { const v = cv(S, p, E2); if (!p.refuse && Array.isArray(v.choices) && !v.choices.some(c => /antibiotic/.test(c))) { p.abIdx = v.choices.length - 1; v.choices.splice(p.abIdx, 0, `${((E.items(S).antibiotics) || 0) < 4 ? '~' : ''}Trade 4 antibiotic courses for 10 Med supplies`); } return v; };
+    EV.caravan.pick = (S, p, i, E2) => { if (p.abIdx != null) { if (i === p.abIdx) { const it = E.items(S); if ((it.antibiotics || 0) >= 4) { it.antibiotics -= 4; S.res.meds += 10; E.log(S, 'Four courses of antibiotics went up the ladder. Ten Med supplies came down.', 'good'); } return; } if (i > p.abIdx) i--; } return cp(S, p, i, E2); };
+  }
+
+  // --- 5. temperament lines and barks cool down
+  const ok0 = E.logOk;
+  E.logOk = (S, t) => {
+    t = String(t || '');
+    if (/made them talk|said grace|beans came up|^[A-Z][a-z]+: "/.test(t)) {
+      const key = t.replace(/\b[A-Z][a-z]+\b/g, 'X').slice(0, 80); S.lineSeen = S.lineSeen || {};
+      const cd = /made them talk/.test(t) ? 15 : 35;
+      if (S.day - (S.lineSeen[key] ?? -999) < cd) return false;
+      S.lineSeen[key] = S.day;
+    }
+    return ok0 ? ok0(S, t) : true;
+  };
+
+  // --- 6. Hollow Creek is foreshadowed, and the dogs are introduced at the start
+  const OMEN = [
+    [150, 'Meat from Hollow Creek', 'The last trade from Hollow Creek came wrapped in newspaper: good meat, a lot of it, more than anyone has seen in months. Nobody asked what animal. Somebody found a ring in the stew and put it in a jar and did not say anything.'],
+    [255, 'Fewer of them every time', 'Hollow Creek\'s traders were fewer this time, and fatter. Abe smiled with all his teeth and asked how many of you there are now, and wrote the number down.'],
+  ];
+  const ed = E.endDay;
+  E.endDay = S => {
+    const r = ed(S);
+    try {
+      if (S.over) return r;
+      OMEN.forEach(([d, t, x]) => { if (S.day === d && S.rival) S.queue.push({ k: 'note', p: { title: t, text: x, art: {} } }); });
+      if (S.day === 2 && E.dogs) { const ds = E.dogs(S).filter(d => d.alive); if (ds.length) E.log(S, `The dogs: ${ds.map(d => `${d.name} the ${d.breed}`).join(', ')}. They sleep by the stove and wake at every sound.`, 'good'); }
+    } catch (e) { }
+    return r;
+  };
+})();
+
+// --- the autoplay advice pours concrete when the dogs smell diggers
+setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return; const ch0 = B.choose; B.choose = (S, c) => { if (c && c.key === 'threat' && Array.isArray(c.choices)) { const i = c.choices.findIndex(t => /^Pour concrete/.test(t)); if (i >= 0 && S.res.scrap >= 10) return i; } return ch0(S, c); }; }, 0);
