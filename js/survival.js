@@ -4448,3 +4448,36 @@ ${k >= 0 ? t.slice(k) : t}`; }
     };
   });
 })();
+
+// ---------- Fix (2026-12-02): the boss night's round-by-round log never showed, because Q.finish
+// clears S.quest before Q.back runs. Read the fight in Q.finish instead, while it still exists.
+(function () {
+  const E = globalThis.ShelterEngine;
+  const NAMES = { 120: 'The Butcher', 220: 'The Iron Column', 320: 'The Tide' };
+  if (!E.Q || !E.Q.finish) return;
+  const fin0 = E.Q.finish;
+  E.Q.finish = S => {
+    const q = S.quest, pend = S.bossAfterPending, m0 = (S.memorial || []).length;
+    if (q && q.defend && pend) {
+      try {
+        const boss = NAMES[pend.key] || ''; const rounds = []; let cur = { lines: [] };
+        (q.log || []).forEach(l => {
+          const t = String(l.t || '');
+          if (l.k === 'round' || /^Round \d+$/.test(t)) { if (cur.lines.length) rounds.push(cur); cur = { lines: [] }; return; }
+          if ((boss && t.includes(boss)) || /falls\.|goes down|bled out|COSMIC CRIT/i.test(t)) cur.lines.push(t);
+        });
+        if (cur.lines.length) rounds.push(cur);
+        S.bossFightLog = rounds.slice(0, 8).map((r, i) => `Round ${i + 1}: ${r.lines.slice(0, 3).join(' ')}`);
+      } catch (e) { }
+    }
+    const r = fin0(S);
+    try {
+      if (q && q.defend && pend && S.bossAfterPending === pend) {
+        S.bossAfterPending = null;
+        const dead = [...new Set([...(q.rep && q.rep.dead || []), ...(S.memorial || []).slice(m0).filter(m => !m.dog).map(m => m.name.split(' ')[0])])];
+        S.queue.push({ k: 'bossafter', p: { key: pend.key, fell: !!(q.rep && q.rep.failed), dead } });
+      }
+    } catch (e) { }
+    return r;
+  };
+})();
