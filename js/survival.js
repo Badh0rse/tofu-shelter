@@ -4268,7 +4268,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
       const h = E.humans(S).filter(o => o.alive), peak = S.peakPop = Math.max(S.peakPop || 0, h.length + ((S.memorial || []).length - m0));
       const fresh = (S.memorial || []).slice(m0).filter(m => !m.dog);
       // farewells: when the shelter is down to its last few, each long-timer who dies gets a card
-      if (h.length <= 5 && peak >= 10) fresh.forEach(m => {
+      if (false && h.length <= 5 && peak >= 10) fresh.forEach(m => {
         const p = S.people.find(o => `${o.name} ${o.last}` === m.name); if (!p || S.day - (p.joined || 1) < 120) return;
         const L = E.lifeText ? E.lifeText(p) : null;
         S.queue.push({ k: 'note', p: { title: `${p.name}, ${S.day - (p.joined || 1)} days`, text: `${p.name} ${p.last} was here since Day ${p.joined || 1}. ${L ? L.line : ''}\n\n${m.why}\n\nThe ones left put ${p.he === 'he' ? 'his' : 'her'} name on the Wall in big letters, and did not say anything for a long time.${m.ep ? `\n\n"${m.ep}"` : ''}`, art: { p: p.sprite } } });
@@ -4337,7 +4337,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     let r; try { r = ed(S); } finally { grow = 1; }
     try {
       // --- 4. a farewell card for any long-timer, whenever they die (one a day)
-      if (!S.over) {
+      if (false && !S.over) {
         const fresh = (S.memorial || []).slice(m0).filter(m => !m.dog);
         let n = 0;
         fresh.forEach(m => {
@@ -4353,7 +4353,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
 
   // --- 3. the score sheet, with a best-run line
   const best = () => { try { return JSON.parse(localStorage.getItem('tofu.shelter.best') || '{}'); } catch (e) { return {}; } };
-  if (E.END) Object.values(E.END).forEach(e => {
+  if (false && E.END) Object.values(E.END).forEach(e => {
     const x0 = e.x;
     e.x = S => {
       const t = x0(S), st = S.stat || {}, alive = E.humans(S).filter(o => o.alive).length, b = best();
@@ -4413,7 +4413,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     try {
       if (S.over) return r;
       const fresh = (S.memorial || []).slice(m0).filter(m => !m.dog);
-      let n = S.queue.filter(q => q.k === 'note' && q.p && / days$/.test(q.p.title || '')).length;
+      if (true) return r; let n = S.queue.filter(q => q.k === 'note' && q.p && / days$/.test(q.p.title || '')).length;
       fresh.forEach(m => {
         const p = S.people.find(o => `${o.name} ${o.last}` === m.name); if (!p || S.day - (p.joined || 1) < 150 || n >= 6) return;
         const title = `${p.name}, ${S.day - (p.joined || 1)} days`; if (S.queue.some(q => q.k === 'note' && q.p && q.p.title === title)) return;
@@ -4436,7 +4436,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
   }
 
   // --- 4. points on the score sheet
-  if (E.END) Object.entries(E.END).forEach(([k, e]) => {
+  if (false && E.END) Object.entries(E.END).forEach(([k, e]) => {
     const x0 = e.x;
     e.x = S => {
       const t = String(x0(S)), st = S.stat || {};
@@ -4477,6 +4477,172 @@ ${k >= 0 ? t.slice(k) : t}`; }
         const dead = [...new Set([...(q.rep && q.rep.dead || []), ...(S.memorial || []).slice(m0).filter(m => !m.dog).map(m => m.name.split(' ')[0])])];
         S.queue.push({ k: 'bossafter', p: { key: pend.key, fell: !!(q.rep && q.rep.failed), dead } });
       }
+    } catch (e) { }
+    return r;
+  };
+})();
+
+// ---------- The testers' sixth-round ideas (2026-12-02, DB said "yes", invented for DB's review):
+// boss prep told differently each night with numbers, a farewell for every long-timer however they died,
+// one score sheet with points on every line, and a warning with real choices when the shelter is failing.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const alive = S => E.humans(S).filter(o => o.alive);
+  const OLD_PREP = ['The traps on the road took the front of them before they ever reached the Gate.', 'Every gun in the shelter was on the Gate, and the noise of it carried for miles.', 'The steel and concrete behind the Gate held longer than wood ever could.', 'They tried to hide. It was never going to work twice.'];
+  const MULT = [1.35, 1.5, 1.4, 1.7];
+
+  // --- 1. boss prep: different words each night, with what it actually did
+  const PREP = [
+    [K => `The pits on the road filled up before the Gate ever saw them. About ${K} of them never made it past the wire.`, K => `The road was all spikes and wire by dusk. It cost them about ${K} before the first one touched the Gate.`, K => `They knew the traps were there this time and came anyway. The pits still took about ${K}.`],
+    [K => `Every gun in the shelter was on the Gate: eight people, forty rounds, and the noise carried for miles. It turned about ${K} of them back before they ever got close.`, K => `Forty rounds went out in the first minute. About ${K} of them turned and ran from the sound alone.`, K => `Eight rifles on the Gate, all firing at once. About ${K} of them decided this shelter was not worth it.`],
+    [K => `The steel plate behind the Gate rang like a bell all night and did not bend. Without it, about ${K} more would have come through.`, K => `The concrete was still wet when they hit it. It held, and kept about ${K} of them outside.`, K => `Steel, bolted into concrete. They threw themselves at it until about ${K} gave up.`],
+    [() => 'They tried to hide, and it did not work. Silence only told them how few you are.', () => 'Lights off, doors shut, everyone in the deepest room. They came in anyway.', () => 'Hiding had worked once. It was never going to work twice.'],
+  ];
+  if (EV.bossafter) {
+    const bv = EV.bossafter.view;
+    EV.bossafter.view = (S, p) => {
+      const v = bv(S, p);
+      try {
+        const old = p.prep != null ? OLD_PREP[p.prep] : null;
+        if (old && v.text.includes(old)) {
+          const n = p.foesN || (S.boss && S.boss.foesN) || 0, night = ({ 120: 0, 220: 1, 320: 2 })[p.key] || 0;
+          if (p.foesN == null) p.foesN = n;
+          const K = Math.max(2, Math.round(n * (1.7 / MULT[p.prep] - 1)));
+          v.text = v.text.replace(old, PREP[p.prep][night](K));
+        }
+      } catch (e) { }
+      return v;
+    };
+  }
+
+  // --- 2. a farewell for every long-timer, however they died (Gate, boss, run or illness)
+  const shelterJob = p => { const r = p.lastRoom && E.roomOf ? E.roomOf(S0, p.lastRoom) : null; const D = globalThis.SHELTER_DATA; return r ? ((D && D.ROOMS && D.ROOMS[r.type] && D.ROOMS[r.type].name) || r.name || r.type) : null; };
+  let S0 = null;
+  const LINES = [
+    p => `${p.he === 'he' ? 'His' : 'Her'} bunk was made. It was always made.`,
+    p => `Somebody found ${p.he === 'he' ? 'his' : 'her'} boots by the door, laced, ready for a run that is not coming.`,
+    p => `${p.he === 'he' ? 'He' : 'She'} owed three people a favour and was owed by nine. Nobody is going to collect.`,
+    p => `The kids asked where ${p.he === 'he' ? 'he' : 'she'} went. Nobody had a good answer.`,
+    p => `There was half a cup of tea on the table, still warm.`,
+    p => `${p.he === 'he' ? 'His' : 'Her'} name was the first one anybody learned, back at the start.`,
+  ];
+  const farewells = S => {
+    try {
+      S0 = S; S.fwAt = S.fwAt ?? (S.memorial || []).length;
+      const fresh = (S.memorial || []).slice(S.fwAt); S.fwAt = (S.memorial || []).length;
+      if (S.over) return;
+      fresh.filter(m => !m.dog).forEach(m => {
+        const p = S.people.find(o => `${o.name} ${o.last}` === m.name && !o.alive); if (!p) return;
+        const days = (m.day || S.day) - (p.joined || 1); if (days < 120) return;
+        const title = `${p.name}, ${days} days`; if (S.queue.some(q => q.k === 'note' && q.p && q.p.title === title)) return;
+        const L = E.lifeText ? E.lifeText(p) : null, job = shelterJob(p);
+        const kin = E.kinOf ? alive(S).filter(o => { try { return E.kinOf(S, o, p); } catch (e) { return false; } }).map(o => o.name) : [];
+        const facts = [`${m.cls || 'Survivor'}, level ${m.level || p.level}.`, p.joined <= 1 ? 'Here since the first day.' : `Came in on Day ${p.joined}.`, job ? `Worked the ${job}.` : ''].filter(Boolean).join(' ');
+        const text = `${facts}\n\n${L ? `${L.line}\n\n` : ''}${m.why}\n\n${pick(LINES)(p)}${kin.length ? ` ${kin.join(' and ')} sat up all night with ${p.he === 'he' ? 'his' : 'her'} things.` : ''}${m.ep ? `\n\n"${m.ep}"` : ''}`;
+        S.queue.push({ k: 'note', p: { title, text, art: { p: p.sprite } } });
+      });
+    } catch (e) { }
+  };
+
+  // --- 3. one score sheet: track where points came from
+  const sc = S => (S.sc = S.sc || { days: 0, foesED: 0 });
+
+  // --- 4. the shelter is failing: a warning with real levers
+  let failMult = 1;
+  const pf0 = E.pickFoes;
+  E.pickFoes = (groups, level, budget, maxN) => pf0(groups, level, Math.max(1, Math.round(budget * failMult)), maxN);
+  EV.failing = {
+    view: S => {
+      const n = alive(S).length, peak = S.peakPop || n, owed = S.rival && S.rival.mood === 2 && !S.rival.called;
+      return { title: 'The shelter is failing', text: `${peak} people lived here once. There are ${n} now. ${((k) => k === 0 ? 'The Gate has held this month, but' : k === 1 ? 'The Gate fell once this month, and' : `The Gate has fallen ${k} times this month, and`)(S.gateFalls.filter(d => d > S.day - 30).length)} every raid finds fewer of you to stop it.\n\nIf nothing changes, this place is a grave by spring. Something has to give.`, art: {},
+        choices: [
+          `Pull back: seal the outer rooms and stop the runs for ten days (raids smaller for twenty days)`,
+          `${S.res.rounds < 30 || S.res.scrap < 20 ? '~' : ''}Fortify the Gate with everything left (30 rounds and 20 scrap; raids smaller for fifteen days)`,
+          owed ? `Call in the debt: ask ${S.rival.name} to send fighters ("We owe you")` : '~Nobody out there owes you anything',
+          'Hold on and hope',
+        ] };
+    },
+    pick: (S, p, i) => {
+      if (i === 0) { S.failPull = S.day + 10; S.failUntil = S.day + 20; S.failCut = .7; E.log(S, 'They sealed the outer rooms and pulled everyone in close. No runs for ten days.', 'bad'); }
+      if (i === 1) { S.res.rounds -= 30; S.res.scrap -= 20; S.failUntil = S.day + 15; S.failCut = .75; E.log(S, 'Every last round and scrap of steel went to the Gate. It will have to be enough.', ''); }
+      if (i === 2 && S.rival) {
+        S.rival.called = 1; S.rival.mood = 1; const lv = Math.max(...alive(S).map(o => o.level), 3);
+        const got = [0, 1, 2].map(() => E.addSurvivor(S, { level: Math.max(3, lv - 1), cls: pick(['bruiser', 'sharpshooter', 'survivor']) }));
+        E.say(S, S.rival.name, `Abe came himself, with ${got.map(o => o.name).join(', ').replace(/, ([^,]*)$/, ' and $1')}. "We said we would not forget," he said. "Now we are even." He left the three of them at the Gate and walked home alone.`);
+      }
+    },
+  };
+  const sr0 = E.startRun;
+  E.startRun = (S, ...a) => (S.failPull && S.day < S.failPull ? false : sr0(S, ...a));
+  setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return; const ch0 = B.choose; B.choose = (S, c) => {
+    if (c && c.key === 'failing') { const i = [2, 1, 0].find(j => c.choices[j] && c.choices[j][0] !== '~'); return i == null ? 3 : i; }
+    return ch0(S, c);
+  }; }, 0);
+
+  // --- the day wrapper: prep numbers, farewells, score tracking, the failing warning
+  const ed = E.endDay;
+  E.endDay = S => {
+    const s0 = S.score, f0 = (S.stat || {}).foes || 0, w0 = (S.stat || {}).survivedWait || 0;
+    farewells(S);
+    failMult = S.failUntil && S.day < S.failUntil ? (S.failCut || .75) : 1;
+    let r; try { r = ed(S); } finally { failMult = 1; }
+    try {
+      const c = sc(S), df = ((S.stat || {}).foes || 0) - f0, dw = ((S.stat || {}).survivedWait || 0) - w0;
+      c.foesED += df; c.days += (S.score - s0) - df * 3 - dw * 40;
+      if (S.raidNow && S.boss && S.boss.named && S.boss.foesN == null) S.boss.foesN = (S.raidNow.foes || []).length;
+      farewells(S);
+      if (!S.over) {
+        S.gateFalls = S.gateFalls || [];
+        const n = alive(S).length, peak = S.peakPop || n, recent = S.gateFalls.filter(d => d > S.day - 30).length;
+        if (n >= 4 && S.day >= 90 && S.day < 355 && (!S.failAsked || S.day - S.failAsked >= 60) && ((peak >= 12 && n <= peak * .6) || recent >= 3)) { S.failAsked = S.day; S.queue.push({ k: 'failing', p: {} }); }
+      }
+    } catch (e) { }
+    return r;
+  };
+  if (E.Q && E.Q.finish) {
+    const fin0 = E.Q.finish;
+    E.Q.finish = S => {
+      const q = S.quest; const r = fin0(S);
+      try { if (q && q.defend && q.rep && q.rep.failed) { S.gateFalls = S.gateFalls || []; S.gateFalls.push(S.day); } farewells(S); } catch (e) { }
+      return r;
+    };
+  }
+  const dec0 = E.decide;
+  E.decide = (S, i) => { const r = dec0(S, i); farewells(S); return r; };
+
+  // --- one score sheet, written after the ending bonus so there is only one total
+  const fn0 = E.finish;
+  E.finish = (S, k) => {
+    if (S.mastDone && !S.mastScored) { S.mastScored = 1; S.score += 1000; }
+    if (S.girlDead && !S.girlScored) { S.girlScored = 1; S.score += 750; }
+    const before = S.score; const r = fn0(S, k);
+    try {
+      const st = S.stat || {}, c = sc(S), bonus = S.score - before, foes = st.foes || 0, tro = (S.trophies || []).length;
+      const rows = [
+        ['Days survived', S.day, Math.max(0, c.days)],
+        ['Foes beaten', foes, c.foesED * 3 + Math.max(0, foes - c.foesED) * 5],
+        ['Boss nights held', `${tro} of 3${tro ? ` (${S.trophies.join(', ')})` : ''}`, tro * 500],
+        ['Signal Mast', S.mastDone ? 'finished' : `${S.mast || 0} of 3`, S.mastDone ? 1000 : 0],
+        ['The girl in the yellow raincoat', S.girlDead ? 'hunted down' : 'still out there', S.girlDead ? 750 : 0],
+        ['Waits survived', st.survivedWait || 0, (st.survivedWait || 0) * 40],
+        ['Ending', S.ending ? S.ending.t : '', bonus],
+      ];
+      const known = rows.reduce((a, x) => a + x[2], 0);
+      rows.push(['Rescues, levels, trips and choices', `${st.rescued || 0} rescued`, Math.max(0, S.score - known)]);
+      rows.push(['Alive at the end', alive(S).length, 0]);
+      S.scoreSheet = Object.fromEntries(rows.map(x => [x[0], x[2]]));
+      let b = {}; try { b = JSON.parse(localStorage.getItem('tofu.shelter.best') || '{}'); } catch (e) { }
+      let line;
+      if (!b.score) line = 'Your first full run.';
+      else if (S.score > b.score) line = `A new best run, ${(S.score - b.score).toLocaleString()} points over the old best of ${b.score.toLocaleString()}.`;
+      else {
+        const gap = b.score - S.score; let why = '';
+        if (b.sheet) { const worst = rows.map(x => [x[0], x[2] - (b.sheet[x[0]] || 0)]).sort((a, z) => a[1] - z[1])[0]; if (worst && worst[1] < 0) why = ` Most of it was ${worst[0].toLowerCase()} (${worst[1].toLocaleString()} against that run).`; }
+        line = `${gap.toLocaleString()} points short of your best (${b.score.toLocaleString()}, ${b.day} days).${why}`;
+      }
+      const sheet = `\n\nScore: ${S.score.toLocaleString()}\n${rows.map(x => `— ${x[0]}: ${x[1]}${x[2] ? `  (+${x[2].toLocaleString()})` : ''}`).join('\n')}\n${line}`;
+      if (S.ending) S.ending.x = String(S.ending.x).replace(/\n\n— Days survived:[\s\S]*$/, '') + sheet;
     } catch (e) { }
     return r;
   };
