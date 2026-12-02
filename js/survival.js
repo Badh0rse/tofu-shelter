@@ -4068,3 +4068,92 @@ setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return;
     return ch0(S, c);
   }; }, 0);
 })();
+
+// ---------- Testers' second play fixes (2026-12-02, DB said "fix", invented for DB's review):
+// the raincoat hunt unlocks after two encounters, each boss night has its own named enemy and an aftermath,
+// the Mast takes any surplus and the ending remembers it, and Heat can be lowered by hiding the stores.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const home = S => E.home(S).filter(p => p.alive && !p.sealed && !p.damned);
+
+  // --- 1. the hunt unlocks after two encounters with her, taken or not
+  const ed1 = E.endDay;
+  E.endDay = S => {
+    const r = ed1(S);
+    try { if (!S.over && !S.girlDead && (S.girlN || 0) >= 2 && S.day >= 150 && S.day - (S.girlHuntAsk ?? -99) >= 40 && !S.stayed && !S.queue.some(q => q.k === 'girlhunt')) { S.girlHuntAsk = S.day; S.queue.push({ k: 'girlhunt', p: {} }); } } catch (e) { }
+    return r;
+  };
+  if (EV.girlhunt) { const gv = EV.girlhunt.view; EV.girlhunt.view = S => { const v = gv(S); v.text = String(v.text).replace(/^She has taken \d+ of yours\./, `She has come for you ${S.girlN || 2} times${S.girlTaken ? ` and taken ${S.girlTaken}` : ''}.`); return v; }; }
+
+  // --- 2. three named boss nights
+  const BOSSES = {
+    120: { kind: 'human', name: 'The Butcher', scout: 'a war band of forty or fifty, with trucks. Their leader wears a butcher\'s apron and gives orders through a megaphone. He has been to other shelters. The scouts saw what is left of them.', held: 'The Butcher\'s trucks pulled back at dawn. His megaphone was found in the mud by the Gate, still switched on, crackling.', fell: 'The Butcher got in. He walked the corridors with his apron on, choosing. When his people finally fell back, they took the storeroom with them.' },
+    220: { kind: 'machine', name: 'The Iron Column', scout: 'machines in a column a mile long, the big walkers in front, moving in a perfectly straight line. Q.U.E.S.T. calls them a clean-up crew. They do not stop for anything in their path.', held: 'The Iron Column broke against the Gate and moved on, in its straight line, leaving two walkers smoking in the road. Somebody stripped them for parts before noon.', fell: 'The Iron Column went through the Gate as if it was not there, and on through two rooms, and out the other side. It never stopped walking.' },
+    320: { kind: 'infected', name: 'The Tide', scout: 'every turned thing for twenty miles, moving together like one animal, drawn by the debris fires. The scouts stopped counting at four hundred. The ground shakes when they run.', held: 'The Tide broke on the Gate all night. In the morning the road was a wall of bodies, and the Gate was still standing behind it.', fell: 'The Tide came through. By the time it drained away, there were rooms nobody could go into for a week.' },
+  };
+  if (EV.bossintel) {
+    const bv = EV.bossintel.view;
+    EV.bossintel.view = (S, p) => {
+      const b = BOSSES[S.day + 2] || BOSSES[120]; p.kind = b.kind; p.boss = b.name;
+      const v = bv(S, p);
+      v.title = `Scouts are back: ${b.name}`;
+      { const t = String(v.text), k = t.indexOf('It will reach you'); v.text = `The scouts saw it two days out: ${b.scout}
+
+${k >= 0 ? t.slice(k) : t}`; }
+      return v;
+    };
+    const bp = EV.bossintel.pick;
+    EV.bossintel.pick = (S, p, i) => { bp(S, p, i); if (S.boss) { S.boss.name = p.boss; S.boss.key = S.day + 2; } };
+  }
+  EV.bossafter = {
+    view: (S, p) => { const b = BOSSES[p.key] || BOSSES[120]; return { title: p.fell ? `${b.name} got in` : `${b.name} broke on the Gate`, text: `${p.fell ? b.fell : b.held}${p.dead && p.dead.length ? `\n\nThe names: ${p.dead.join(', ')}.` : '\n\nNobody died.'}`, art: {}, choices: ['Understood'] }; },
+    pick: (S, p) => { if (!p.fell) { home(S).forEach(o => { o.stress = Math.max(0, o.stress - 2); }); S.res.scrap += 15; E.log(S, 'Whatever they left behind on the road was worth 15 scrap. Everyone slept better.', 'good'); } },
+  };
+
+  // --- 3. the Mast takes any surplus, and the ending remembers it
+  const SURPLUS = S => { const c = E.storeCaps(S), n = Math.max(1, E.needs(S).food), w = Math.max(1, E.needs(S).water); return { food: Math.max(0, S.res.food - n * 10), water: Math.max(0, S.res.water - w * 10), fuel: Math.max(0, S.res.fuel - 20), scrap: Math.max(0, S.res.scrap - 20), meds: Math.max(0, S.res.meds - 6), antibiotics: Math.max(0, ((E.items(S).antibiotics) || 0) - 4) * 3 }; };
+  const NEED = [60, 90, 90];
+  EV.mast = {
+    view: (S, p) => {
+      const st = S.mast || 0, need = NEED[st], have = Object.values(SURPLUS(S)).reduce((a, v) => a + v, 0), got = Math.min(need, Math.floor(have));
+      const prog = S.mastProg || 0;
+      return { title: `The Signal Mast: stage ${st + 1} of 3 (${prog}/${need})`, text: `${st === 0 && !prog ? 'Somebody has a plan for everything piling up in the storeroom: a mast above the shelter, tall enough to reach whatever is answering the second signal in the sky.\n\n' : ''}Anything the shelter can spare goes into it: food, water, fuel, scrap, medicine, even the antibiotics nobody can use. Right now you can spare about ${got}.\n\nA finished mast makes it far likelier that whoever is up there comes for you when the 11th Hour falls.`, art: {}, choices: [got > 0 ? `Put ${got} into the mast` : '~Nothing to spare yet', 'Not yet'] };
+    },
+    pick: (S, p, i) => {
+      S.mastAsk = S.day; if (i !== 0) return;
+      const st = S.mast || 0, need = NEED[st]; let left = need - (S.mastProg || 0);
+      const sp = SURPLUS(S); const order = Object.entries(sp).sort((a, b) => b[1] - a[1]);
+      for (const [k, v] of order) { if (left <= 0) break; const take = Math.min(left, Math.floor(v)); if (take <= 0) continue; if (k === 'antibiotics') { const c = Math.ceil(take / 3); E.items(S).antibiotics -= c; } else S.res[k] -= take; left -= take; }
+      S.mastProg = need - Math.max(0, left);
+      if (S.mastProg >= need) { S.mast = st + 1; S.mastProg = 0; if (S.mast >= 3) { S.mastDone = 1; E.say(S, 'The mast is finished', 'They switched it on at midnight. Every light in the shelter dimmed. For one second the static on every radio went silent, and then something very far away answered, on the same frequency, three times.'); } else E.log(S, `The Signal Mast: stage ${S.mast} of 3 is done.`, 'good'); }
+      else E.log(S, `The Signal Mast: ${S.mastProg} of ${need} for stage ${st + 1}.`, 'good');
+    },
+  };
+  if (E.END) Object.values(E.END).forEach(e => { const x0 = e.x; e.x = S => { let t = x0(S); if (S.mastDone) t += '\n\nAbove the shelter, the Signal Mast was still sending when the sky fell.'; else if (S.mast) t += `\n\nThe Signal Mast stood ${S.mast === 1 ? 'a third' : 'two thirds'} finished, a steel skeleton in the rain.`; return t; }; });
+
+  // --- 4. Heat can be lowered: bury the surplus, dig it up when it's needed
+  EV.hidestores = {
+    view: S => ({ title: 'The smell carries', text: 'Heat is high. Every raider for miles can smell the storeroom. Somebody suggests burying part of it under the floor of the lowest level, where nothing can smell it. Some of it will rot down there.', art: {}, choices: ['Bury a third of the food, water and rounds (a tenth of it spoils; Heat drops)', 'Leave it'] }),
+    pick: (S, p, i) => {
+      if (i !== 0) return; S.stash = S.stash || { food: 0, water: 0, rounds: 0 };
+      ['food', 'water', 'rounds'].forEach(k => { const t = Math.floor(S.res[k] / 3); S.res[k] -= t; S.stash[k] += Math.floor(t * .9); });
+      E.log(S, 'Everyone dug all night. Half the storeroom is under the floor now, wrapped in plastic.', 'good');
+    },
+  };
+  const ed2 = E.endDay;
+  E.endDay = S => {
+    const r = ed2(S);
+    try {
+      if (S.over) return r;
+      // aftermath of a boss night
+      if (S.boss && S.boss.done && !S.boss.told && S.boss.key) { S.boss.told = 1; const dead = (S.memorial || []).filter(m => !m.dog && m.day >= S.day - 1 && /Gate|holding|Killed|Lost at|Bled out/i.test(m.why || '')).map(m => m.name.split(' ')[0]); S.queue.push({ k: 'bossafter', p: { key: S.boss.key, fell: S.breachDay === S.day || S.breachDay === S.day - 1, dead } }); }
+      // hide the stores when Heat is high
+      if (E.lure && E.lure(S) >= .66 && S.day - (S.hideAsk ?? -99) >= 20) { S.hideAsk = S.day; S.queue.push({ k: 'hidestores', p: {} }); }
+      // dig the stash up when it is needed
+      if (S.stash && (S.res.food < Math.max(1, E.needs(S).food) * 5 || S.res.water < Math.max(1, E.needs(S).water) * 5 || S.day >= 364) && (S.stash.food + S.stash.water + S.stash.rounds) > 0) { ['food', 'water', 'rounds'].forEach(k => { S.res[k] += S.stash[k]; S.stash[k] = 0; }); E.log(S, 'They dug up the stash under the floor. Most of it was still good.', 'good'); }
+    } catch (e) { }
+    return r;
+  };
+  setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return; const ch0 = B.choose; B.choose = (S, c) => { if (c && c.key === 'hidestores') return 0; if (c && c.key === 'mast') return c.choices[0][0] === '~' ? 1 : 0; return ch0(S, c); }; }, 0);
+})();
