@@ -4222,7 +4222,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
       if (S.raidNow && S.boss && S.boss.done && !S.boss.named && S.boss.key) {
         S.boss.named = 1;
         const f = S.raidNow.foes.slice().sort((a, b) => (b.max || b.hp || 0) - (a.max || a.hp || 0))[0];
-        if (f) { f.n = NAMES[S.boss.key] || f.n; f.hp = Math.round((f.hp || 5) * 1.6); f.max = Math.round((f.max || f.hp) * 1.6); f.boss = 1; }
+        if (f) { f.n = NAMES[S.boss.key] || f.n; f.hp = Math.max(28, Math.round((f.hp || 5) * 3)); f.max = f.hp; f.ar = (f.ar || 0) + 1; f.boss = 1; }
         S.raidNow.kind = `${NAMES[S.boss.key] || 'Something big'} is at the Gate.`;
       }
     } catch (e) { }
@@ -4286,4 +4286,22 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const cur0 = E.current;
   E.current = S => { const c = cur0(S); try { if (c && E.bigCall(c) && globalThis.ShelterTwitch && globalThis.ShelterTwitch.connected && globalThis.ShelterTwitch.connected()) c.title = `CHAT DECIDES: ${c.title}`; } catch (e) { } return c; };
   setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return; const ch0 = B.choose; B.choose = (S, c) => { if (c && c.key === 'laststand') return 0; return ch0(S, c); }; }, 0);
+})();
+
+// --- the boss aftermath also fires when the morning fight ends some other way
+(function () {
+  const E = globalThis.ShelterEngine;
+  const ed = E.endDay;
+  E.endDay = S => {
+    const pend = S.bossAfterPending, d0 = S.day;
+    const r = ed(S);
+    try {
+      if (pend && S.bossAfterPending === pend && !S.raidNow) {
+        S.bossAfterPending = null;
+        const dead = (S.memorial || []).filter(m => !m.dog && m.day >= d0 - 1 && /Gate|holding|Killed|Lost at|Bled out|got in|tore/i.test(m.why || '')).map(m => m.name.split(' ')[0]);
+        S.queue.unshift({ k: 'bossafter', p: { key: pend.key, fell: S.breachDay >= d0 - 1, dead, checked: 1 } });
+      }
+    } catch (e) { }
+    return r;
+  };
 })();
