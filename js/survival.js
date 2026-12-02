@@ -4204,3 +4204,86 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const lg0 = E.log;
   E.log = (S, t, k) => { t = String(t); if (S && S.mastDone) t = t.replace(' Spend it, trade it, or put it into the mast.', ' Spend it, trade it, or bury some of it.'); return lg0(S, t, k); };
 })();
+
+// ---------- The testers' third-round ideas (2026-12-02, DB said "do them", invented for DB's review):
+// a named boss you fight at the Gate with a real reward, a finished-Mast scene, farewell cards for
+// long-timers when the shelter falls, a Last Stand when only a few are left, and chat decides the big calls.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const home = S => E.home(S).filter(p => p.alive && !p.sealed && !p.damned);
+  const NAMES = { 120: 'The Butcher', 220: 'The Iron Column', 320: 'The Tide' };
+
+  // --- 1. the boss walks in front: the toughest foe on a boss night gets the boss's name and more health
+  const ed1 = E.endDay;
+  E.endDay = S => {
+    const r = ed1(S);
+    try {
+      if (S.raidNow && S.boss && S.boss.done && !S.boss.named && S.boss.key) {
+        S.boss.named = 1;
+        const f = S.raidNow.foes.slice().sort((a, b) => (b.max || b.hp || 0) - (a.max || a.hp || 0))[0];
+        if (f) { f.n = NAMES[S.boss.key] || f.n; f.hp = Math.round((f.hp || 5) * 1.6); f.max = Math.round((f.max || f.hp) * 1.6); f.boss = 1; }
+        S.raidNow.kind = `${NAMES[S.boss.key] || 'Something big'} is at the Gate.`;
+      }
+    } catch (e) { }
+    return r;
+  };
+  // holding against a boss pays: rounds, scrap and experience for everyone who stood there
+  if (EV.bossafter) {
+    const bp = EV.bossafter.pick, bv = EV.bossafter.view;
+    EV.bossafter.view = (S, p) => { const v = bv(S, p); if (!p.fell) v.text += '\n\nThey left everything on the road: weapons, fuel, a truck with half a tank. And the people who held the Gate are not the same people who went up to it.'; return v; };
+    EV.bossafter.pick = (S, p, i) => {
+      if (!p.fell) { S.res.rounds += 40; S.res.scrap += 25; S.res.fuel += 15; const g = S.rooms.find(r => r.type === 'gate'); (g ? E.workers(S, g) : []).forEach(o => { o.xp = (o.xp || 0) + 6; }); E.log(S, 'Spoils of the boss night: 40 rounds, 25 scrap and 15 fuel, plus a step up for everyone who held the Gate.', 'good'); }
+      return bp(S, p, i);
+    };
+  }
+
+  // --- 2. the finished Mast gets a scene, and the last day hears its answer
+  const say0 = E.say;
+  E.say = (S, title, text, art) => {
+    if (title === 'The mast is finished') text = `${text}\n\nEveryone went up the ladder to look at it: thirty feet of scrap and wire in the black rain, with a red light blinking at the top. Somebody started clapping, and then everyone was clapping, standing in the rain in the dark, for a radio tower.\n\nFor the rest of the year, whenever the light blinked, somebody looked up.`;
+    return say0(S, title, text, art);
+  };
+
+  // --- 3. farewell cards for long-timers when the shelter is falling
+  // --- 4. the Last Stand
+  EV.laststand = {
+    view: S => { const h = E.humans(S).filter(o => o.alive); return { title: 'The last of you', text: `There are ${h.length} of you left: ${h.map(o => o.name).join(', ').replace(/, ([^,]*)$/, ' and $1')}. The rooms are too big now. Every sound in the corridors is somebody who isn't there.\n\nYou can't run this place the way it was run. Decide what you are now.`, art: {}, choices: ['Dig in. Seal the upper rooms, no more runs, and make every night cost them (raids are smaller)', 'Keep going as you were', S.rival ? `Walk to ${S.rival.name} and ask to be taken in` : 'Walk to the coast and take your chances'] }; },
+    pick: (S, p, i) => {
+      if (i === 0) { S.lastStand = 1; E.log(S, 'They welded the upper hatches shut and moved into three rooms. Nobody goes out any more. Let them come.', 'bad'); return; }
+      if (i === 2) { if (S.rival && E.END && E.END.creek) return E.finish(S, 'creek'); E.humans(S).filter(o => o.alive).forEach(o => E.kill(S, o, 'Left for the coast. Nobody heard from them again.')); S.over = true; }
+    },
+  };
+  let standMult = 1;
+  const pf0 = E.pickFoes;
+  E.pickFoes = (groups, level, budget, maxN) => pf0(groups, level, Math.max(1, Math.round(budget * standMult)), maxN);
+  const sr0 = E.startRun;
+  E.startRun = (S, ...a) => (S.lastStand ? false : sr0(S, ...a));
+  const ed2 = E.endDay;
+  E.endDay = S => {
+    const m0 = (S.memorial || []).length;
+    standMult = S.lastStand ? .55 : 1;
+    let r; try { r = ed2(S); } finally { standMult = 1; }
+    try {
+      const h = E.humans(S).filter(o => o.alive), peak = S.peakPop = Math.max(S.peakPop || 0, h.length + ((S.memorial || []).length - m0));
+      const fresh = (S.memorial || []).slice(m0).filter(m => !m.dog);
+      // farewells: when the shelter is down to its last few, each long-timer who dies gets a card
+      if (h.length <= 5 && peak >= 10) fresh.forEach(m => {
+        const p = S.people.find(o => `${o.name} ${o.last}` === m.name); if (!p || S.day - (p.joined || 1) < 120) return;
+        const L = E.lifeText ? E.lifeText(p) : null;
+        S.queue.push({ k: 'note', p: { title: `${p.name}, ${S.day - (p.joined || 1)} days`, text: `${p.name} ${p.last} was here since Day ${p.joined || 1}. ${L ? L.line : ''}\n\n${m.why}\n\nThe ones left put ${p.he === 'he' ? 'his' : 'her'} name on the Wall in big letters, and did not say anything for a long time.${m.ep ? `\n\n"${m.ep}"` : ''}`, art: { p: p.sprite } } });
+      });
+      if (S.over) return r;
+      if (!S.standAsked && h.length <= 4 && h.length >= 1 && peak >= 10 && S.day >= 60 && S.day < 362) { S.standAsked = 1; S.queue.push({ k: 'laststand', p: {} }); }
+      if (S.day === 364 && S.mastDone) S.queue.push({ k: 'note', p: { title: 'The light on the mast', text: 'On the last night the light on top of the mast stopped blinking and stayed on, steady and red. Something up there had locked onto it. Nobody knows if that is good.', art: {} } });
+    } catch (e) { }
+    return r;
+  };
+
+  // --- 5. chat decides the big calls: a banner and a longer vote on moral cards
+  const BIG = ['body', 'kept', 'at32', 'crime_accuse', 'crime_minv', 'laststand', 'girlhunt', 'bossintel', 'q_take', 'q_end', 'lots', 'dmdwarn', 'exodus', 'faction', 'lawprompt'];
+  E.bigCall = c => !!c && BIG.includes(c.key);
+  const cur0 = E.current;
+  E.current = S => { const c = cur0(S); try { if (c && E.bigCall(c) && globalThis.ShelterTwitch && globalThis.ShelterTwitch.connected && globalThis.ShelterTwitch.connected()) c.title = `CHAT DECIDES: ${c.title}`; } catch (e) { } return c; };
+  setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return; const ch0 = B.choose; B.choose = (S, c) => { if (c && c.key === 'laststand') return 0; return ch0(S, c); }; }, 0);
+})();

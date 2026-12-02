@@ -938,7 +938,7 @@
   function startVote(c) {
     const key = S.queue[0];
     if (!canVote(c)) { TW.vote = null; return; }
-    if (!TW.vote || TW.vote.key !== key) TW.vote = { key, n: Math.min(c.choices.length, 9), tally: {}, end: Date.now() + O.tw.secs * 1000 };
+    if (!TW.vote || TW.vote.key !== key) TW.vote = { key, n: Math.min(c.choices.length, 9), tally: {}, end: Date.now() + O.tw.secs * 1000 * (E.bigCall && E.bigCall(c) ? 2 : 1) };
     drawVote();
   }
   function drawVote() { const v = TW.vote, el = $('tvote'); if (!v || !el) return; const c = TW.counts(), left = Math.max(0, Math.ceil((v.end - Date.now()) / 1000)); el.innerHTML = `<b>Chat is voting: type ${Array.from({ length: v.n }, (_, i) => '!' + (i + 1)).join(', ').replace(/, ([^,]*)$/, ' or $1')}</b><span>${left}s</span><i><u style="width:${left / O.tw.secs * 100}%"></u></i>`; over.querySelectorAll('.vcnt').forEach(e => { e.textContent = c[+e.dataset.v] ? `${c[+e.dataset.v]} vote${c[+e.dataset.v] > 1 ? 's' : ''}` : ''; }); }
