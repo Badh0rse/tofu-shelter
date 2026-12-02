@@ -4363,3 +4363,88 @@ ${k >= 0 ? t.slice(k) : t}`; }
     };
   });
 })();
+
+// ---------- The testers' fifth-round ideas (2026-12-02, DB said "yes", invented for DB's review):
+// boss fights told round by round with what the prep did, farewell cards for every long-timer,
+// points on the score sheet, and a boss forecast that reacts to what the shelter holds.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS;
+  const NAMES = { 120: 'The Butcher', 220: 'The Iron Column', 320: 'The Tide' };
+  const PREP = ['The traps on the road took the front of them before they ever reached the Gate.', 'Every gun in the shelter was on the Gate, and the noise of it carried for miles.', 'The steel and concrete behind the Gate held longer than wood ever could.', 'They tried to hide. It was never going to work twice.'];
+
+  // --- 1. record the boss fight round by round
+  if (E.Q && E.Q.back) {
+    const qb = E.Q.back;
+    E.Q.back = S => {
+      const q = S.quest;
+      try {
+        if (q && q.defend && S.bossAfterPending) {
+          const boss = NAMES[S.bossAfterPending.key] || ''; const rounds = []; let cur = { n: 1, lines: [] };
+          (q.log || []).forEach(l => {
+            const t = String(l.t || '');
+            if (l.k === 'round' || /^Round \d+$/.test(t)) { if (cur.lines.length) rounds.push(cur); cur = { n: rounds.length + 2, lines: [] }; return; }
+            if ((boss && t.includes(boss)) || /falls\.|goes down|bled out|COSMIC CRIT/i.test(t)) cur.lines.push(t);
+          });
+          if (cur.lines.length) rounds.push(cur);
+          S.bossFightLog = rounds.slice(0, 8).map((r, i) => `Round ${i + 1}: ${r.lines.slice(0, 3).join(' ')}`);
+        }
+      } catch (e) { }
+      return qb(S);
+    };
+  }
+  if (EV.bossafter) {
+    const bv = EV.bossafter.view;
+    EV.bossafter.view = (S, p) => {
+      const v = bv(S, p);
+      if (!p.told) { p.told = 1; p.fight = S.bossFightLog || null; p.prep = S.boss && S.boss.prep; S.bossFightLog = null; }
+      const parts = [];
+      if (p.prep != null && PREP[p.prep]) parts.push(PREP[p.prep]);
+      if (p.fight && p.fight.length) parts.push(`How the night went:\n${p.fight.join('\n')}`);
+      if (parts.length && !v.text.includes('How the night went')) v.text = `${parts.join('\n\n')}\n\n${v.text}`;
+      return v;
+    };
+  }
+
+  // --- 2. every long-timer gets a farewell card (up to six in one night)
+  const ed = E.endDay;
+  E.endDay = S => {
+    const m0 = (S.memorial || []).length;
+    const r = ed(S);
+    try {
+      if (S.over) return r;
+      const fresh = (S.memorial || []).slice(m0).filter(m => !m.dog);
+      let n = S.queue.filter(q => q.k === 'note' && q.p && / days$/.test(q.p.title || '')).length;
+      fresh.forEach(m => {
+        const p = S.people.find(o => `${o.name} ${o.last}` === m.name); if (!p || S.day - (p.joined || 1) < 150 || n >= 6) return;
+        const title = `${p.name}, ${S.day - (p.joined || 1)} days`; if (S.queue.some(q => q.k === 'note' && q.p && q.p.title === title)) return;
+        n++; const L = E.lifeText ? E.lifeText(p) : null;
+        S.queue.push({ k: 'note', p: { title, text: `${p.name} ${p.last} was here since Day ${p.joined || 1}. ${L ? L.line : ''}\n\n${m.why}${m.ep ? `\n\n"${m.ep}"` : ''}`, art: { p: p.sprite } } });
+      });
+    } catch (e) { }
+    return r;
+  };
+
+  // --- 3. a boss forecast that reacts to what you hold
+  if (EV.bossintel) {
+    const bv = EV.bossintel.view;
+    EV.bossintel.view = (S, p) => {
+      const v = bv(S, p);
+      const lure = E.lure ? E.lure(S) : 0, n = E.humans(S).filter(o => o.alive).length, grow = 1 + lure * .35 + Math.max(0, n - 18) / 40, pct = Math.round((grow - 1) * 100);
+      if (!/stronger because/.test(v.text)) v.text += pct >= 5 ? `\n\nThey are coming ${pct}% stronger because of what you hold: ${lure >= .4 ? 'a storeroom you can smell from the road' : ''}${lure >= .4 && n > 18 ? ' and ' : ''}${n > 18 ? `${n} mouths behind one Gate` : ''}.` : '\n\nThe shelter looks lean from outside. They are not coming any stronger than they have to.';
+      return v;
+    };
+  }
+
+  // --- 4. points on the score sheet
+  if (E.END) Object.entries(E.END).forEach(([k, e]) => {
+    const x0 = e.x;
+    e.x = S => {
+      const t = String(x0(S)), st = S.stat || {};
+      const bonus = { best: 3000, good: 2000, mixed: 1200, bad: 600, worst: 300 }[e.s] || 0;
+      const rows = [['Foes beaten', (st.foes || 0) * 3], ['Boss nights held', (S.trophies || []).length * 500], ['Waits survived', (st.survivedWait || 0) * 40], ['Ending', bonus]];
+      const known = rows.reduce((a, r) => a + r[1], 0), other = Math.max(0, (S.score || 0) - known);
+      const sheet = `\n\nScore: ${(S.score || 0).toLocaleString()}\n${rows.map(([n, v]) => `  ${n}: ${v.toLocaleString()}`).join('\n')}\n  Days, people, levels and everything else: ${other.toLocaleString()}`;
+      return t.replace(/(\n(A new best run|Best run so far|Your first full run)[^\n]*)$/, `${sheet}$1`) + (/(A new best run|Best run so far|Your first full run)/.test(t) ? '' : sheet);
+    };
+  });
+})();
