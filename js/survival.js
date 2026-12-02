@@ -4305,3 +4305,61 @@ ${k >= 0 ? t.slice(k) : t}`; }
     return r;
   };
 })();
+
+// ---------- The testers' fourth-round ideas (2026-12-02, DB said "yes", invented for DB's review):
+// boss trophies on the Wall, bosses that grow with a strong rich shelter, a score sheet with a best-run line,
+// and a farewell card for any long-timer, whenever they die.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS;
+  const TROPHY = { 'The Butcher': "the Butcher's apron, nailed up by the strings", 'The Iron Column': 'the eye of a walker, still faintly glowing', 'The Tide': 'a jar of black teeth, one from every body on the road' };
+  const NAMES = { 120: 'The Butcher', 220: 'The Iron Column', 320: 'The Tide' };
+
+  // --- 1. a held boss night hangs a trophy on the Wall
+  if (EV.bossafter) {
+    const bp = EV.bossafter.pick, bv = EV.bossafter.view;
+    EV.bossafter.view = (S, p) => { const v = bv(S, p); const n = NAMES[p.key]; if (!p.fell && n) v.text += `\n\nOn the Wall, beside the names, somebody hung ${TROPHY[n]}.`; return v; };
+    EV.bossafter.pick = (S, p, i) => { const n = NAMES[p.key]; if (!p.fell && n) { S.trophies = S.trophies || []; if (!S.trophies.includes(n)) S.trophies.push(n); S.score += 500; } return bp(S, p, i); };
+  }
+
+  // --- 2. a strong, rich shelter draws a bigger boss
+  let grow = 1;
+  const pf0 = E.pickFoes;
+  E.pickFoes = (groups, level, budget, maxN) => pf0(groups, level, Math.max(2, Math.round(budget * grow)), maxN);
+  const ed = E.endDay;
+  E.endDay = S => {
+    const m0 = (S.memorial || []).length;
+    grow = 1;
+    if (S.boss && S.boss.day === S.day + 1 && !S.boss.done) {
+      const lure = E.lure ? E.lure(S) : 0, n = E.humans(S).filter(o => o.alive).length;
+      grow = 1 + lure * .35 + Math.max(0, n - 18) / 40;
+      if (grow > 1.15) E.log(S, 'Word of a fat, well-armed shelter has spread. Whatever is coming tonight has brought more of itself.', 'bad');
+    }
+    let r; try { r = ed(S); } finally { grow = 1; }
+    try {
+      // --- 4. a farewell card for any long-timer, whenever they die (one a day)
+      if (!S.over) {
+        const fresh = (S.memorial || []).slice(m0).filter(m => !m.dog);
+        let n = 0;
+        fresh.forEach(m => {
+          const p = S.people.find(o => `${o.name} ${o.last}` === m.name); if (!p || S.day - (p.joined || 1) < 150 || n >= 1) return;
+          const title = `${p.name}, ${S.day - (p.joined || 1)} days`; if (S.queue.some(q => q.k === 'note' && q.p && q.p.title === title)) return;
+          n++; const L = E.lifeText ? E.lifeText(p) : null;
+          S.queue.push({ k: 'note', p: { title, text: `${p.name} ${p.last} was here since Day ${p.joined || 1}. ${L ? L.line : ''}\n\n${m.why}\n\nSomebody went through ${p.he === 'he' ? 'his' : 'her'} things that night and found a list of everyone in the shelter, with a small mark next to each name. Nobody knows what the marks meant.${m.ep ? `\n\n"${m.ep}"` : ''}`, art: { p: p.sprite } } });
+        });
+      }
+    } catch (e) { }
+    return r;
+  };
+
+  // --- 3. the score sheet, with a best-run line
+  const best = () => { try { return JSON.parse(localStorage.getItem('tofu.shelter.best') || '{}'); } catch (e) { return {}; } };
+  if (E.END) Object.values(E.END).forEach(e => {
+    const x0 = e.x;
+    e.x = S => {
+      const t = x0(S), st = S.stat || {}, alive = E.humans(S).filter(o => o.alive).length, b = best();
+      const rows = [`Days survived: ${S.day}`, `Alive at the end: ${alive}`, `Rescued: ${st.rescued || 0}`, `Foes beaten: ${st.foes || 0}`, `Boss nights held: ${(S.trophies || []).length} of 3${(S.trophies || []).length ? ` (${S.trophies.join(', ')})` : ''}`, `Signal Mast: ${S.mastDone ? 'finished' : `${S.mast || 0} of 3`}`, `The girl in the yellow raincoat: ${S.girlDead ? 'hunted down' : 'still out there'}`];
+      const beat = b.score && S.score > b.score ? `A new best run (the old best was ${b.score.toLocaleString()}).` : b.score ? `Best run so far: ${b.score.toLocaleString()} points, ${b.day} days.` : 'Your first full run.';
+      return `${t}\n\n— ${rows.join('\n— ')}\n${beat}`;
+    };
+  });
+})();
