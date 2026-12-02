@@ -4157,3 +4157,50 @@ ${k >= 0 ? t.slice(k) : t}`; }
   };
   setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return; const ch0 = B.choose; B.choose = (S, c) => { if (c && c.key === 'hidestores') return 0; if (c && c.key === 'mast') return c.choices[0][0] === '~' ? 1 : 0; return ch0(S, c); }; }, 0);
 })();
+
+// ---------- Boss aftermath tells the truth (2026-12-02): when the boss fight is played in the morning,
+// the aftermath card waits for the result; the Heat line stops pointing at a finished mast.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS;
+  // hold back the early aftermath card when the fight hasn't happened yet
+  const ed = E.endDay;
+  E.endDay = S => {
+    const r = ed(S);
+    try {
+      const i = S.queue.findIndex(q => q.k === 'bossafter');
+      if (i >= 0 && S.raidNow) { S.bossAfterPending = S.queue[i].p; S.queue.splice(i, 1); }
+    } catch (e) { }
+    return r;
+  };
+  if (E.Q && E.Q.back) {
+    const qb = E.Q.back;
+    E.Q.back = S => {
+      const q = S.quest, pend = S.bossAfterPending;
+      const m0 = (S.memorial || []).length;
+      const r = qb(S);
+      try {
+        if (pend && q && q.defend) {
+          S.bossAfterPending = null;
+          const dead = [...new Set([...(q.rep && q.rep.dead || []), ...(S.memorial || []).slice(m0).filter(m => !m.dog).map(m => m.name.split(' ')[0])])];
+          S.queue.push({ k: 'bossafter', p: { key: pend.key, fell: !!(q.rep && q.rep.failed), dead } });
+        }
+      } catch (e) { }
+      return r;
+    };
+  }
+  // an auto-resolved boss night: read the night's real result
+  if (EV.bossafter) {
+    const bv = EV.bossafter.view;
+    EV.bossafter.view = (S, p) => {
+      if (!p.checked) {
+        p.checked = 1;
+        const dead = (S.memorial || []).filter(m => !m.dog && m.day >= S.day - 1 && /Gate|holding|Killed|Lost at|Bled out|got in|tore/i.test(m.why || '')).map(m => m.name.split(' ')[0]);
+        p.dead = [...new Set([...(p.dead || []), ...dead])];
+        if (p.dead.length && S.breachDay >= S.day - 1) p.fell = true;
+      }
+      return bv(S, p);
+    };
+  }
+  const lg0 = E.log;
+  E.log = (S, t, k) => { t = String(t); if (S && S.mastDone) t = t.replace(' Spend it, trade it, or put it into the mast.', ' Spend it, trade it, or bury some of it.'); return lg0(S, t, k); };
+})();
