@@ -4039,7 +4039,7 @@ setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return;
     if (S.boss && S.boss.day === S.day + 1 && !S.boss.done) {
       bossMult = [1.35, 1.5, 1.4, 1.7][S.boss.prep ?? 3] * (S.boss.prep === 3 && Math.random() < .45 ? 0 : 1);
       if (bossMult === 0) { S.boss.done = 1; S.threat = null; E.log(S, 'They passed. All night the trucks went by on the road above, and in the morning the road was empty.', 'good'); bossMult = 1; }
-      else { S.threat = { groups: S.boss.kind === 'machine' ? ['machine'] : S.boss.kind === 'infected' ? ['infected'] : ['human'], known: true, boss: 1 }; if (S.boss.prep === 1) { const g = S.rooms.find(r => r.type === 'gate'); fighters(S).slice(0, 8).forEach(o => { if (g) E.assign(S, o, g); }); S.tiredDay = S.day + 1; } }
+      else { S.threat = { groups: S.boss.kind === 'machine' ? ['machine'] : S.boss.kind === 'infected' ? ['infected'] : ['human'], known: true, boss: 1, under: false, underTold: true }; if (S.boss.prep === 1) { const g = S.rooms.find(r => r.type === 'gate'); fighters(S).slice(0, 8).forEach(o => { if (g) E.assign(S, o, g); }); S.tiredDay = S.day + 1; } }
     }
     let r;
     try { r = ed(S); } finally { if (S.boss && bossMult > 1) S.boss.done = 1; bossMult = 1; }
@@ -4467,7 +4467,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
           if ((boss && t.includes(boss)) || /falls\.|goes down|bled out|COSMIC CRIT/i.test(t)) cur.lines.push(t);
         });
         if (cur.lines.length) rounds.push(cur);
-        S.bossFightLog = rounds.slice(0, 8).map((r, i) => `Round ${i + 1}: ${r.lines.slice(0, 3).join(' ')}`);
+        S.bossFightLog = rounds.slice(0, 14).map((r, i) => `Round ${i + 1}: ${r.lines.slice(0, 3).join(' ')}`);
       } catch (e) { }
     }
     const r = fin0(S);
@@ -4729,7 +4729,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
         if (boss && S.bossFightLog && S.bossFightLog.length) {
           const seen = new Set();
           let rounds = S.bossFightLog.map(l => { const [h, ...rest] = l.split(': '); const s = rest.join(': ').split(/(?<=[.!])\s+/).filter(x => x && !seen.has(x) && seen.add(x)); return s.length ? `${h}: ${s.join(' ')}` : null; }).filter(Boolean);
-          if (rounds.length > 5) rounds = [...rounds.slice(0, 3), '…', rounds[rounds.length - 1]];
+          if (rounds.length > 7) rounds = [...rounds.slice(0, 5), '…', ...rounds.slice(-2)];
           rounds.push(q.rep && q.rep.failed ? `The end: the Gate broke, and ${boss} walked in over the ones who held it.` : `The end: ${boss} went down at the Gate, and the rest of them broke and ran.`);
           S.bossFightLog = rounds;
         }
@@ -4750,7 +4750,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
   // ===== d. scoring: boss nights count both ways, and every ending gets the sheet
   if (EV.bossafter) {
     const bp = EV.bossafter.pick;
-    EV.bossafter.pick = (S, p, i) => { if (p.fell && !p.scored) { p.scored = 1; S.score = Math.max(0, S.score - 250); S.bossLost = (S.bossLost || 0) + 1; } return bp(S, p, i); };
+    EV.bossafter.pick = (S, p, i) => { if (p.fell && !p.scored) { p.scored = 1; S.score = Math.max(0, S.score - 750); S.bossLost = (S.bossLost || 0) + 1; } return bp(S, p, i); };
   }
   const cause = S => {
     const c = S.causes || {}; const k = Object.keys(c).sort((a, b) => c[b] - c[a])[0];
@@ -4761,10 +4761,10 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const sheet = (S, bonus) => {
     const st = S.stat || {}, c = S.sc || { days: 0, foesED: 0 }, foes = st.foes || 0, tro = (S.trophies || []).length, lostB = S.bossLost || 0;
     const rows = [
-      ['Days survived', `${S.day} (10 a day, plus 2 for everyone alive)`, Math.max(0, c.days)],
+      ['Days survived', `${S.day} (10 a day, plus 2 for each person each day: ${(S.pDays || 0).toLocaleString()} person-days)`, Math.max(0, c.days)],
       ['Foes beaten', foes, c.foesED * 3 + Math.max(0, foes - c.foesED) * 5],
-      ['Boss nights held', `${tro} of 3${tro ? ` (${S.trophies.join(', ')})` : ''}`, tro * 500],
-      ['Boss nights lost', lostB, -lostB * 250],
+      ['Boss nights held', `${tro} of 3${tro ? ` (${S.trophies.join(', ')})` : ''}`, tro * 2000],
+      ['Boss nights lost', lostB, -lostB * 750],
       ['Signal Mast', S.mastDone ? 'finished' : `${S.mast || 0} of 3`, S.mastDone ? 1000 : 0],
       ['The girl in the yellow raincoat', S.girlDead ? 'hunted down' : 'still out there', S.girlDead ? 750 : 0],
       ['Waits survived', st.survivedWait || 0, (st.survivedWait || 0) * 40],
@@ -4780,11 +4780,11 @@ ${k >= 0 ? t.slice(k) : t}`; }
     else if (S.score > b.score) line = `A new best run, ${(S.score - b.score).toLocaleString()} points over the old best of ${b.score.toLocaleString()}.`;
     else {
       let why = '';
-      if (b.sheet) { const w = rows.map(x => [x[0], x[2] - (b.sheet[x[0]] || 0)]).sort((a, z) => a[1] - z[1])[0]; if (w && w[1] < 0) why = ` The biggest gap: ${w[0].toLowerCase()} (${w[1].toLocaleString()}).`; }
+      if (b.sheet) { const w = rows.map(x => [x[0], x[2] - (b.sheet[x[0]] || 0)]).sort((a, z) => a[1] - z[1])[0]; if (w && w[1] < 0) why = ` The biggest gap: ${w[0] === 'Days survived' ? 'people kept alive, day after day' : w[0].toLowerCase()} (${w[1].toLocaleString()}).`; }
       else if (b.day && S.day < b.day) why = ` The biggest gap: ${b.day - S.day} fewer days.`;
       line = `${(b.score - S.score).toLocaleString()} points short of your best (${b.score.toLocaleString()}, ${b.day} days).${why}`;
     }
-    const cz = cause(S);
+    const cz = (E.causeLine && E.causeLine(S)) || cause(S);
     return `Score: ${S.score.toLocaleString()}\n${rows.map(x => `— ${x[0]}: ${x[1]}${x[2] ? `  (${x[2] > 0 ? '+' : ''}${x[2].toLocaleString()})` : ''}`).join('\n')}\n${line}${cz ? `\n${cz}` : ''}`;
   };
   const fn0 = E.finish;
@@ -4840,4 +4840,190 @@ ${k >= 0 ? t.slice(k) : t}`; }
       return r;
     };
   }
+})();
+
+// ---------- The testers' eighth-round ideas (2026-12-03, DB said "yes", invented for DB's review):
+// boss nights that matter (big points, live prep odds, no surprise diggers), a stand-or-fall-back choice
+// before the boss fight with an MVP line, farewells that only say true things and a full roll call,
+// and a finale after Day 365: what each choice demands, nights under the falling sky, and a last raid.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const alive = S => E.humans(S).filter(o => o.alive);
+  const NAMES = { 120: 'The Butcher', 220: 'The Iron Column', 320: 'The Tide' };
+  const his = p => (p.he === 'he' ? 'his' : 'her'), His = p => (p.he === 'he' ? 'His' : 'Her'), He = p => (p.he === 'he' ? 'He' : 'She');
+  const list = a => a.join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const roomName = (S, id) => { const r = id && E.roomOf ? E.roomOf(S, id) : null; return r ? ((D && D.ROOMS && D.ROOMS[r.type] && D.ROOMS[r.type].name) || r.type) : null; };
+
+  // ===== 1. bosses matter: a held night is worth 2,000, a lost one costs 750 (the rest is in the sheet)
+  if (EV.bossafter) {
+    const bp = EV.bossafter.pick;
+    EV.bossafter.pick = (S, p, i) => { if (!p.fell && !p.bonus) { p.bonus = 1; S.score += 1500; } return bp(S, p, i); };
+    const bv = EV.bossafter.view;
+    EV.bossafter.view = (S, p) => { const v = bv(S, p); if (!/points\)/.test(v.text)) v.text += p.fell ? '\n\n(Boss night lost: −750 points.)' : '\n\n(Boss night held: +2,000 points.)'; return v; };
+  }
+  // live odds on the scout card, worked out from tonight's forecast
+  if (EV.bossintel) {
+    const bv = EV.bossintel.view;
+    EV.bossintel.view = (S, p) => {
+      const v = bv(S, p);
+      try {
+        const lure = E.lure ? E.lure(S) : 0, n = alive(S).length, grow = 1 + lure * .35 + Math.max(0, n - 18) / 40;
+        const est = Math.min(14, Math.round(9 * grow)), g = S.rooms.find(r => r.type === 'gate'), on = g ? E.workers(S, g).length : 0;
+        const k = m => Math.max(1, Math.round(est * (1.7 / m - 1)));
+        const odds = `Tonight's numbers: expect about ${est} at the Gate, with ${on} of yours on it.\n— Traps: about ${k(1.35)} of them never reach the Gate.\n— Guns: about ${k(1.5)} turn back, and eight fighters spend the day on the Gate.\n— Steel: keeps about ${k(1.4)} outside.\n— Hide: they pass by about four times in ten. When they don't, all ${Math.round(est * 1.7 / 1.35)} come in.`;
+        v.text = v.text.replace(/\n\nWhat each choice is worth:[^\n]*/, '') + `\n\n${odds}`;
+      } catch (e) { }
+      return v;
+    };
+  }
+
+  // ===== 2. the boss morning: stand at the Gate, fall back, or spend a volley; then an MVP line
+  EV.bossstand = {
+    view: S => {
+      const b = (S.raidNow && S.raidNow.foes || []).find(f => f.boss), name = b ? b.n : 'It';
+      return { title: `${name} is at the Gate`, text: `First light. ${name} is standing in the road with ${(S.raidNow.foes.length || 1) - 1} behind it. Everyone is looking at you.\n\nThe fight is yours to play. How do you meet it?`, art: {}, choices: [
+        'Hold the Gate with everything',
+        `${S.res.scrap < 15 ? '~' : ''}Fall back: let them into the corridor and close the doors behind them (15 scrap of repairs; ${name} starts the fight hurt)`,
+        `${S.res.rounds < 25 ? '~' : ''}One volley before they reach the Gate (25 rounds; every one of them starts the fight hurt)`,
+      ] };
+    },
+    pick: (S, p, i) => {
+      const foes = S.raidNow && S.raidNow.foes || [];
+      if (i === 1) { S.res.scrap -= 15; foes.filter(f => f.boss).forEach(f => { f.hp = Math.max(8, Math.round(f.hp * .6)); }); E.home(S).forEach(o => E.addStress(S, o, 1)); E.log(S, 'They gave up the Gate and fought in the corridor, where the big one could not swing.', ''); S.bossStand = 'corridor'; }
+      if (i === 2) { S.res.rounds -= 25; foes.forEach(f => { f.hp = Math.max(f.boss ? 10 : 1, f.hp - (f.boss ? 6 : 3)); }); E.log(S, 'Every gun fired at once. The road lit up white.', ''); S.bossStand = 'volley'; }
+      if (i === 0) S.bossStand = 'gate';
+    },
+  };
+  // the MVP: whoever did the most damage in the boss fight
+  if (E.Q && E.Q.finish) {
+    const fin0 = E.Q.finish;
+    E.Q.finish = S => {
+      const q = S.quest, boss = q && q.defend && S.bossAfterPending ? NAMES[S.bossAfterPending.key] : null, dmg = {};
+      if (boss) (q.log || []).forEach(l => { const m = /^([A-Z][a-z]+) (?:shoots|hits|stabs|strikes|slashes) .+? for (\d+)/.exec(String(l.t || '')); if (m) dmg[m[1]] = (dmg[m[1]] || 0) + +m[2]; });
+      const m0 = (S.memorial || []).length;
+      const r = fin0(S);
+      try {
+        track(S, m0, boss);
+        const top = Object.entries(dmg).sort((a, b) => b[1] - a[1])[0];
+        if (boss && S.bossFightLog && top) S.bossFightLog.push(`MVP: ${top[0]}, ${top[1]} damage${S.bossStand === 'corridor' ? ', in the corridor' : S.bossStand === 'volley' ? ', after the volley' : ', on the Gate'}.`);
+        sweep(S);
+      } catch (e) { }
+      return r;
+    };
+  }
+
+  // ===== 3. true farewells, a full roll call, and no "Relay Tower" killers
+  const sweep = S => { (S.memorial || []).forEach(m => { if (m.why && /Q\.U\.E\.S\.T\. Relay Tower/.test(m.why)) m.why = m.why.replace(/,? by Q\.U\.E\.S\.T\. Relay Tower|Killed by Q\.U\.E\.S\.T\. Relay Tower/, s => (s.startsWith('Killed') ? 'Killed by one of the walkers' : ', by one of the walkers')); }); };
+  const RUN_DEATH = /on a run|Left behind|did not come back|never came back|on the road|out on a run|at the (?!Gate)[A-Z][a-z]+ (?:station|store|mall|Bunker|Hardware)/i;
+  const family = (S, p) => alive(S).filter(o => o.id !== p.id && (o.mom === p.id || o.dad === p.id || p.mom === o.id || p.dad === o.id || (o.mom && o.mom === p.mom) || (o.dad && o.dad === p.dad) || o.cameWith === p.id || p.cameWith === o.id));
+  const friend = (S, p) => { const room = p.lastRoom || p.room; return alive(S).filter(o => room && (o.room === room || o.lastRoom === room)).sort((a, b) => (a.joined || 1) - (b.joined || 1))[0] || null; };
+  const detail = (S, p, m) => {
+    const r = p.rec || {}, out = [], runDeath = RUN_DEATH.test(m.why || '');
+    if (r.boss) out.push(`${He(p)} was on the Gate the night ${r.boss} came, and lived to tell it.`);
+    if (r.best && r.best.d >= 6) out.push(`${His(p)} best day: ${r.best.d} damage in one hit, on ${r.best.foe}, Day ${r.best.day}.`);
+    if (r.gate >= 3) out.push(`Stood on the Gate ${r.gate} times.`);
+    if (r.runs >= 4) out.push(runDeath ? `Went out on ${r.runs} runs, and came back from all but the last.` : `Went out on ${r.runs} runs.`);
+    const dog = E.dogs ? E.dogs(S).find(d => d.owner === p.id && d.alive) : null;
+    if (dog) out.push(`${dog.name} waited by ${his(p)} bunk all night, and would not eat.`);
+    if (p.joined <= 1) out.push(`${He(p)} was one of the first, here before the rain.`);
+    const job = roomName(S, p.lastRoom || p.room); if (!out.length && job) out.push(`${He(p)} had worked the ${job} for longer than anyone.`);
+    return out.slice(0, 2).join(' ');
+  };
+  E.fwNew = S => {
+    try {
+      sweep(S);
+      S.fwAt = S.fwAt ?? (S.memorial || []).length;
+      const fresh = (S.memorial || []).slice(S.fwAt).filter(m => !m.dog); S.fwAt = (S.memorial || []).length;
+      if (S.over || !fresh.length) return;
+      const all = fresh.map(m => ({ m, p: S.people.find(o => `${o.name} ${o.last}` === m.name && !o.alive) })).map(x => ({ ...x, days: x.p ? (x.m.day || S.day) - (x.p.joined || 1) : 0 }));
+      const long = all.filter(x => x.p && x.days >= 120);
+      if (all.length >= 5 || long.length >= 4) {
+        const top = all.slice().sort((a, b) => b.days - a.days)[0];
+        const sayer = top && top.p ? (family(S, top.p)[0] || friend(S, top.p)) : null;
+        S.queue.push({ k: 'note', p: { title: `Roll call: ${all.length} names`, text: `They read the names out in the Common Room, the way they did on the first night.\n\n${all.map(({ m, days }) => `${m.name}${days ? `, ${days} days` : ''}. ${m.why || 'Died in the night.'}`).join('\n')}\n\n${sayer && top ? `${sayer.name} said one thing about ${top.p.name}: "${pick([`${He(top.p)} never once complained about the cold.`, `${He(top.p)} always saved the last of the coffee for whoever came off the Gate.`, `${He(top.p)} taught me how to tie the wire on the bunks.`, `${He(top.p)} knew every one of our names by the second day.`])}" Nobody said anything after that.` : 'Nobody said anything after the last one.'}`, art: {} } });
+        return;
+      }
+      long.forEach(({ m, p, days }) => {
+        const title = `${p.name}, ${days} days`; if (S.queue.some(q => q.k === 'note' && q.p && q.p.title === title)) return;
+        const L = E.lifeText ? E.lifeText(p) : null, fam = family(S, p).slice(0, 3).map(o => o.name), fr = !fam.length ? friend(S, p) : null;
+        const facts = `${m.cls || 'Survivor'}, level ${m.level || p.level}. ${p.joined <= 1 ? 'Here since the first day.' : `Came in on Day ${p.joined}.`}`;
+        const sat = fam.length ? ` ${list(fam)} sat up all night with ${his(p)} things.` : fr ? ` ${fr.name}, who worked beside ${p.he === 'he' ? 'him' : 'her'}, sat up all night with ${his(p)} things.` : '';
+        S.queue.push({ k: 'note', p: { title, text: `${facts}\n\n${L ? `${L.line}\n\n` : ''}${m.why || 'Died in the night.'}\n\n${detail(S, p, m)}${sat}${m.ep ? `\n\n"${m.ep}"` : ''}`, art: { p: p.sprite } } });
+      });
+    } catch (e) { }
+  };
+
+  // ===== 4. the finale: what each choice demands, nights under the falling sky, and a last raid
+  if (EV.q_end) {
+    const qv = EV.q_end.view;
+    EV.q_end.view = (S, p) => {
+      const v = qv(S, p);
+      try {
+        const n = alive(S).length, eat = Math.max(1, n), food = Math.floor((S.res.food || 0) / eat), water = Math.floor((S.res.water || 0) / eat);
+        v.choices = v.choices.map(c => {
+          if (/^Refuse her/.test(c)) return `${c} (three weeks below with no runs: you have about ${food} days of food and ${water} of water)`;
+          if (/Hollow Creek/.test(c)) return `${c} (thirty miles on foot; ends the year now)`;
+          if (/simulations|fold the worlds/.test(c)) return `${c} (ends the year now; trust decides how it goes)`;
+          if (/other signal/.test(c)) return `${c} (ends the year now; a good talker and the Mast help)`;
+          return c;
+        });
+      } catch (e) { }
+      return v;
+    };
+  }
+  EV.skyfall = {
+    view: (S, p) => ({ title: 'Under the falling sky', text: `${pick(['Night ' + (S.day - S.stayed) + ' below. The rock shakes every few minutes, and dust comes down from the ceiling like snow.', 'Something huge hit the ground to the north. The water in every cup jumped at once.', 'The top level is taking a beating. You can hear steel bending up there, slowly, like it is thinking about it.'])}\n\nWhere does everyone sleep tonight?`, art: {}, choices: ['Everyone in the deepest rooms (safe, but no work tomorrow)', 'Keep people at their posts (work goes on, and the top level is a gamble)'] }),
+    pick: (S, p, i) => {
+      if (i === 0) { S.skyDeep = S.day + 1; E.log(S, 'Everyone slept in the deep rooms, shoulder to shoulder. Nobody worked the next day.', ''); E.home(S).forEach(o => { o.stress = Math.max(0, (o.stress || 0) - 1); }); return; }
+      const h = E.home(S); if (Math.random() < .4 && h.length > 3) { const o = pick(h); E.kill(S, o, 'Killed when the top level came down, under the falling sky.'); E.log(S, `The top level came down in the night. ${o.name} was up there.`, 'bad'); } else E.log(S, 'The top level held. Barely.', '');
+    },
+  };
+  let lastMult = 1;
+  const pf0 = E.pickFoes;
+  E.pickFoes = (groups, level, budget, maxN) => pf0(groups, level, Math.max(1, Math.round(budget * lastMult)), lastMult > 1 ? Math.max(maxN || 10, 14) : maxN);
+  EV.lastraid = {
+    view: S => ({ title: 'Something is digging toward you', text: 'For three nights there has been a sound under the floor, under the deepest room, under everything: scraping, patient, closer every night. Tonight it stopped.\n\nWhatever has been living in the ash is at the door.', art: {}, choices: ['Everyone on the Gate. This is the last fight'] }),
+    pick: S => { S.lastRaid = S.day + 1; E.log(S, 'Everyone who could hold a weapon went up to the Gate.', 'bad'); },
+  };
+  setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return; const ch0 = B.choose; B.choose = (S, c) => {
+    if (c && c.key === 'bossstand') return c.choices[2][0] !== '~' ? 2 : c.choices[1][0] !== '~' ? 1 : 0;
+    if (c && c.key === 'skyfall') return E.home(S).length > 10 ? 1 : 0;
+    if (c && c.key === 'lastraid') return 0;
+    if (c && c.key === 'q_end' && c.choices.length > 1) { const n = Math.max(1, alive(S).length), ok = c.choices.map((t, j) => j).filter(j => !(/^Refuse her/.test(c.choices[j]) && (S.res.food / n < 18 || S.res.water / n < 18))); return ok[Math.floor(Math.random() * ok.length)]; }
+    return ch0(S, c);
+  }; }, 0);
+  const sr0 = E.startRun;
+  E.startRun = (S, ...a) => (S.skyDeep && S.day <= S.skyDeep ? false : sr0(S, ...a));
+
+  const track = (S, m0, what) => { const f = (S.memorial || []).slice(m0).filter(m => !m.dog); if (!f.length) return; const day = f[f.length - 1].day || S.day; const w = S.worstAcc && S.worstAcc.day === day ? S.worstAcc : (S.worstAcc = { day, n: 0, what: null }); w.n += f.length; if (what) w.what = what; if (!S.worst || w.n > S.worst.n || (S.worst.day === day)) S.worst = { ...w }; };
+  E.trackWorst = track;
+  const ed = E.endDay;
+  E.endDay = S => {
+    const m0 = (S.memorial || []).length;
+    sweep(S);
+    lastMult = S.lastRaid === S.day + 1 || S.lastRaid === S.day ? 1.8 : 1;
+    if (S.lastRaid && S.lastRaid === S.day + 1 && !S.threat) S.threat = { groups: ['infected'], known: true };
+    let r; try { r = ed(S); } finally { lastMult = 1; }
+    try {
+      S.pDays = (S.pDays || 0) + alive(S).length;
+      sweep(S);
+      if (S.over) return r;
+      // the boss morning asks how to meet it
+      if (S.raidNow && S.boss && S.boss.named && !S.boss.stood) { S.boss.stood = 1; S.queue.unshift({ k: 'bossstand', p: {} }); }
+      // the worst night, for the end screen
+      track(S, m0, null);
+      if (S.stayed) {
+        const d = S.day - S.stayed;
+        if (d > 0 && d % 4 === 2 && d < 19) S.queue.push({ k: 'skyfall', p: {} });
+        if (d === 17 && !S.lastRaidAsked) { S.lastRaidAsked = 1; S.queue.push({ k: 'lastraid', p: {} }); }
+      }
+    } catch (e) { }
+    return r;
+  };
+  E.causeLine = S => {
+    const w = S.worst; if (!w) return '';
+    const total = (S.memorial || []).filter(m => !m.dog).length;
+    return `${alive(S).length ? 'The worst night' : 'What killed you'}: ${w.what ? `${w.what}, ` : ''}Day ${w.day}, ${w.n} dead${total > w.n ? ` (${total} names on the Wall in all)` : ''}.`;
+  };
 })();
