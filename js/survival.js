@@ -3338,7 +3338,7 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
       S.coolT = S.coolT || {};
       S.queue = S.queue.filter((q, i) => { if (i < q0 || !COOL[q.k]) return true; if (S.day - (S.coolT[q.k] ?? -999) < COOL[q.k]) return false; S.coolT[q.k] = S.day; return true; });
       // after three weeks of falling sky, it is over
-      if (S.stayed && S.day >= S.stayed + 21 && E.humans(S).length && E.finish) E.finish(S, 'stay');
+      if (S.stayed && !S.raidNow && (S.lastDone || S.day >= S.stayed + 22) && E.humans(S).length && E.finish) E.finish(S, 'stay');
     } catch (e) { }
     return r;
   };
@@ -4729,7 +4729,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
         if (boss && S.bossFightLog && S.bossFightLog.length) {
           const seen = new Set();
           let rounds = S.bossFightLog.map(l => { const [h, ...rest] = l.split(': '); const s = rest.join(': ').split(/(?<=[.!])\s+/).filter(x => x && !seen.has(x) && seen.add(x)); return s.length ? `${h}: ${s.join(' ')}` : null; }).filter(Boolean);
-          if (rounds.length > 7) rounds = [...rounds.slice(0, 5), '…', ...rounds.slice(-2)];
+          if (rounds.length > 12) rounds = [...rounds.slice(0, 9), '…', ...rounds.slice(-2)];
           rounds.push(q.rep && q.rep.failed ? `The end: the Gate broke, and ${boss} walked in over the ones who held it.` : `The end: ${boss} went down at the Gate, and the rest of them broke and ran.`);
           S.bossFightLog = rounds;
         }
@@ -4796,6 +4796,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     } catch (e) { }
     return r;
   };
+  E.sheetText = sheet;
   E.wipeSheet = S => { try { if (S.mastDone && !S.mastScored) { S.mastScored = 1; S.score += 1000; } if (S.girlDead && !S.girlScored) { S.girlScored = 1; S.score += 750; } return sheet(S, 0); } catch (e) { return ''; } };
 
   // ===== e. causes of death by night, a plain digger warning, Hollow Creek's debt whenever it is owed
@@ -5025,5 +5026,171 @@ ${k >= 0 ? t.slice(k) : t}`; }
     const w = S.worst; if (!w) return '';
     const total = (S.memorial || []).filter(m => !m.dog).length;
     return `${alive(S).length ? 'The worst night' : 'What killed you'}: ${w.what ? `${w.what}, ` : ''}Day ${w.day}, ${w.n} dead${total > w.n ? ` (${total} names on the Wall in all)` : ''}.`;
+  };
+})();
+
+// ---------- The testers' ninth-round ideas (2026-12-03, DB said "yes", invented for DB's review):
+// a true end screen, Q.U.E.S.T. silent once switched off, reserves and a turning point in boss fights,
+// a finale that ends on one last fight, and the big story moments moved off their fixed days.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const alive = S => E.humans(S).filter(o => o.alive);
+  const list = a => a.join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const THING = 'The Thing in the Ash';
+
+  // ===== 1. a true end screen: if anyone dies after the ending is decided, rebuild it from the final state
+  const rebuild = S => {
+    try {
+      if (!S.ending || !E.END || !E.END[S.ending.k]) return;
+      const bonus = { best: 3000, good: 2000, mixed: 1200, bad: 600, worst: 300 }[S.ending.s] || 0;
+      S.ending.x = String(E.END[S.ending.k].x(S)).replace(/\n\nScore: [\s\S]*$/, '') + (E.sheetText ? `\n\n${E.sheetText(S, bonus)}` : '');
+    } catch (e) { }
+  };
+  // Q.U.E.S.T. stays silent once she is switched off for good
+  const QTITLES = /^(On the radio: Q\.U\.E\.S\.T\.|Q\.U\.E\.S\.T\., late at night)/;
+  const hush = S => { if (!S.stayed) return; S.queue = S.queue.filter(q => !(q.p && QTITLES.test(q.p.title || '')) && q.k !== 'q_take'); };
+  const log0 = E.log;
+  E.log = (S, t, ...a) => (S && S.stayed && /Q\.U\.E\.S\.T\.|The radio turned up/.test(String(t)) ? undefined : log0(S, t, ...a));
+
+  // ===== 2. boss fights: reserves behind the inner door, and a turning point
+  if (EV.bossstand) {
+    const bv = EV.bossstand.view, bp = EV.bossstand.pick;
+    EV.bossstand.view = (S, p) => {
+      const v = bv(S, p), spare = alive(S).filter(o => !(S.raidNow.ids || []).includes(o.id) && !o.away && !o.sealed && !o.damned && (o.hp || 0) > 0).length;
+      v.choices = v.choices.map(c => c.replace('starts the fight hurt)', 'starts at about 60% health)').replace('every one of them starts the fight hurt)', 'every one of them takes about 3 damage, the boss 6)'));
+      v.choices.push(`${spare < 2 ? '~' : ''}Keep ${Math.min(3, spare)} in reserve behind the inner door: when the Gate line breaks, they go in`);
+      return v;
+    };
+    EV.bossstand.pick = (S, p, i) => { if (i === 3) { S.reserve = 1; S.bossStand = 'reserve'; E.log(S, 'Three of them waited behind the inner door with their backs to it, listening.', ''); return; } return bp(S, p, i); };
+  }
+  if (E.Q && E.Q.endTurn) {
+    const et0 = E.Q.endTurn;
+    E.Q.endTurn = S => {
+      try {
+        const q = S.quest, f = q && q.fight;
+        if (f && q.defend && (S.reserve || S.lastFight) && !q.reserveIn) {
+          const up = q.team.map(id => S.people.find(o => o.id === id)).filter(o => o && o.alive && o.hp > 0);
+          if (up.length <= 1) {
+            q.reserveIn = 1; S.reserve = 0;
+            const add = alive(S).filter(o => !q.team.includes(o.id) && !o.away && !o.sealed && !o.damned && (o.hp || 0) > 0).sort((a, b) => (b.level || 0) - (a.level || 0)).slice(0, 3);
+            if (add.length) {
+              add.forEach(o => { q.team.push(o.id); f.acts[o.id] = 3; o.questBack = false; });
+              q.log.push({ t: `The inner door opened. ${list(add.map(o => o.name))} came through it and into the fight.`, k: 'good' });
+              q.turn = q.turn || `Round ${f.round}, when the Gate line broke and ${list(add.map(o => o.name))} came through the inner door`;
+            }
+          }
+        }
+        if (f && q.defend && (S.bossAfterPending || S.lastFight)) {
+          const up = q.team.map(id => S.people.find(o => o.id === id)).filter(o => o && o.alive && o.hp > 0);
+          if (!q.turn) { const down = (q.log || []).slice().reverse().find(l => /goes down/.test(l.t || '')); if (down && up.length <= Math.ceil(q.team.length / 2)) q.turn = `Round ${f.round}, when ${String(down.t).replace(/ goes down\.?$/, '')} went down`; }
+        }
+      } catch (e) { }
+      return et0(S);
+    };
+  }
+
+  // ===== 3. the finale ends on one last fight
+  if (EV.skyfall) {
+    const sv = EV.skyfall.view, sp = EV.skyfall.pick;
+    EV.skyfall.view = (S, p) => {
+      const v = sv(S, p), wk = Math.floor((S.day - S.stayed) / 7), risk = Math.min(70, 25 + wk * 15);
+      v.text = `${pick(['Night ' + (S.day - S.stayed) + ' below. The rock shakes every few minutes, and dust comes down from the ceiling like snow.', 'Something huge hit the ground to the north. The water in every cup jumped at once.', 'The top level is taking a beating. You can hear steel bending up there, slowly, like it is thinking about it.', 'The air tastes of copper tonight. The kids have stopped asking when it ends.', 'A piece of the sky the size of a house came down a mile off. The lights went out for an hour, and nobody said a word in the dark.', 'It has been raining fire since dusk. The hatch is too hot to touch.'])}\n\nWhere does everyone sleep tonight? (The top level is a ${risk}% gamble tonight.)`;
+      p.risk = risk;
+      return v;
+    };
+    EV.skyfall.pick = (S, p, i) => {
+      if (i === 0) return sp(S, p, 0);
+      const h = E.home(S); if (Math.random() < (p.risk || 40) / 100 && h.length > 3) { const o = pick(h); E.kill(S, o, 'Killed when the top level came down, under the falling sky.'); E.log(S, `The top level came down in the night. ${o.name} was up there.`, 'bad'); } else E.log(S, 'The top level held. Barely.', '');
+    };
+  }
+  if (EV.q_end) {
+    const qv = EV.q_end.view;
+    EV.q_end.view = (S, p) => { const v = qv(S, p); v.choices = v.choices.map(c => c.replace(/\(three weeks below with no runs: you have about \d+ days of food and \d+ of water\)/, `(three weeks below with no runs; the stores hold ${Math.round(S.res.food || 0)} food and ${Math.round(S.res.water || 0)} water, and the Grow Beds keep going)`)); return v; };
+  }
+  setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return; const ch0 = B.choose; B.choose = (S, c) => {
+    if (c && c.key === 'skyfall') return (c.p && c.p.risk || 40) >= 50 || E.home(S).length < 12 ? 0 : 1;
+    if (c && c.key === 'bossstand' && c.choices[3] && c.choices[3][0] !== '~' && Math.random() < .35) return 3;
+    return ch0(S, c);
+  }; }, 0);
+
+  const ed = E.endDay;
+  E.endDay = S => {
+    hush(S);
+    if (S.lastDone) S.threat = null;
+    if (S.lastRaid && (S.lastRaid === S.day + 1 || S.lastRaid === S.day) && !S.lastNamed) S.threat = { ...(S.threat || { groups: ['infected'], known: true }), under: false, underTold: true };
+    const r = ed(S);
+    try {
+      hush(S);
+      if (!S.over && S.lastRaid && !S.lastNamed) {
+        if (S.raidNow) {
+          S.lastNamed = 1; S.lastFight = 1;
+          const f = S.raidNow.foes.slice().sort((a, b) => (b.max || b.hp || 0) - (a.max || a.hp || 0))[0];
+          if (f) { f.n = THING; f.hp = Math.max(32, Math.round((f.hp || 5) * 3)); f.max = f.hp; f.ar = (f.ar || 0) + 1; f.boss = 1; }
+          S.raidNow.kind = `${THING} is at the Gate. This is the last fight.`;
+        } else if (S.day > S.lastRaid + 1) { S.lastNamed = 1; S.lastDone = 1; }
+      }
+    } catch (e) { }
+    return r;
+  };
+  if (E.Q && E.Q.finish) {
+    const fin0 = E.Q.finish;
+    E.Q.finish = S => {
+      const q = S.quest, last = q && q.defend && S.lastFight, wasOver = S.over, m0 = (S.memorial || []).length;
+      let lines = [];
+      if (last) {
+        try {
+          let cur = []; const rounds = [];
+          (q.log || []).forEach(l => { const t = String(l.t || ''); if (l.k === 'round' || /^Round \d+$/.test(t)) { if (cur.length) rounds.push(cur); cur = []; return; } if (t.includes(THING) || /falls\.|goes down|bled out|COSMIC CRIT|inner door/i.test(t)) cur.push(t); });
+          if (cur.length) rounds.push(cur);
+          lines = rounds.slice(0, 12).map((r, i) => `Round ${i + 1}: ${r.slice(0, 3).join(' ')}`);
+        } catch (e) { }
+      }
+      // remember the turning point for the boss card
+      if (q && q.defend && q.turn && S.bossAfterPending) S.bossTurn = q.turn;
+      const r = fin0(S);
+      try {
+        if (S.bossFightLog && S.bossTurn) { const i = S.bossFightLog.findIndex(l => /^The end:/.test(l)); if (i >= 0 && !S.bossFightLog.some(l => /^The turning point/.test(l))) S.bossFightLog.splice(i, 0, `The turning point: ${S.bossTurn}.`); S.bossTurn = null; }
+        if (last) {
+          S.lastFight = 0; S.lastDone = 1;
+          const dead = (S.memorial || []).slice(m0).filter(m => !m.dog).map(m => m.name.split(' ')[0]), held = !(q.rep && q.rep.failed);
+          E.say(S, held ? 'The last fight' : 'The last fight', `${lines.length ? `How the night went:\n${lines.join('\n')}\n\n` : ''}${held ? `${THING} came up out of the ash at the Gate, and the Gate held. When it stopped moving, nobody cheered. They just sat down where they were.` : `${THING} came through. What was left of the night happened in the dark, room by room.`}${q.turn ? `\n\nThe turning point: ${q.turn}.` : ''}${dead.length ? `\n\nThe names: ${list(dead)}.` : '\n\nNobody died.'}\n\nIn the morning the noise in the sky had stopped.`);
+          S.threat = null;
+        }
+        if (wasOver || S.over) rebuild(S);
+      } catch (e) { }
+      return r;
+    };
+  }
+  // a death after the ending is decided rebuilds the ending
+  const dec0 = E.decide;
+  E.decide = (S, i) => { const r = dec0(S, i); try { if (S.over && S.ending) rebuild(S); } catch (e) { } return r; };
+
+  // ===== 4. the big story moments move off their fixed days
+  const JIT = /^(Lights over the hills|Game night: Tower of Trials|The cold months|The last coffee|A drawing on the wall|Read into the radio|The names|Camped on the road|Ten|Two kids and a dog|She asks for someone|A plane|Three seats|A boy at the hatch|Last letters|Someone at the hatch|The census|Q\.U\.E\.S\.T\., late at night)$/;
+  const titleOf = (S, q) => { try { if (q.p && q.p.title) return q.p.title; const ev = EV[q.k]; if (!ev || !ev.view) return ''; const S2 = Object.assign({}, S, { queue: S.queue.slice(), log: (S.log || []).slice(), res: Object.assign({}, S.res) }); return (ev.view(S2, JSON.parse(JSON.stringify(q.p || {}))) || {}).title || ''; } catch (e) { return ''; } };
+  const BOSSD = [120, 220, 320];
+  const ed2 = E.endDay;
+  E.endDay = S => {
+    const q0 = S.queue.length;
+    const r = ed2(S);
+    try {
+      if (S.over || globalThis.NOJIT) return r;
+      S.jitLater = S.jitLater || [];
+      // bring back what was held over
+      const due = S.jitLater.filter(x => x.day <= S.day); S.jitLater = S.jitLater.filter(x => x.day > S.day);
+      due.forEach(x => S.queue.push(x.q));
+      // hold some new set pieces back a few days, and keep the Mast off boss mornings
+      const keep = [];
+      S.queue.forEach((q, i) => {
+        if (i < q0 || (q.p && q.p.jit)) return keep.push(q);
+        const t = titleOf(S, q);
+        if (/^The Signal Mast/.test(t) && BOSSD.some(d => Math.abs(S.day - d) <= 1)) { q.p = q.p || {}; q.p.jit = 1; S.jitLater.push({ day: S.day + 3, q }); return; }
+        if (JIT.test(t) && S.day < 340 && Math.random() < .6) { q.p = q.p || {}; q.p.jit = 1; S.jitLater.push({ day: S.day + 3 + Math.floor(Math.random() * 18), q }); return; }
+        keep.push(q);
+      });
+      S.queue.splice(0, S.queue.length, ...keep);
+    } catch (e) { }
+    return r;
   };
 })();
