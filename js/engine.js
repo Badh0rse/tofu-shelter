@@ -816,7 +816,7 @@
     if (Math.random() >= Math.min(.85, .12 + t * .004) && t > 0) return;
     if (t > 0 && E.strikeMercy && E.strikeMercy(S)) { say(S, 'It missed', 'She told you where it would fall, and you were somewhere else. It came down a mile away. The whole shelter shook, and nobody was hurt.', { s: 1 }); return; }
     const hit = t < 60 ? { n: 1, dr: 6, name: 'Burning fragments' } : t < 180 ? { n: 2, dr: 8, name: 'Heavy debris' } : { n: 4, dr: 9, name: 'Colossal debris' };
-    const lines = [], rooms = S.rooms.filter(r => r.row < 3).sort((a, b) => (a.row - b.row) + (Math.random() - .5) * 2.2).slice(0, Math.min(4, 1 + Math.floor(t / 60)));
+    const lines = [], rooms = S.rooms.filter(r => r.row < 3).sort((a, b) => (a.row - b.row) + (a.broken ? 2 : 0) - (b.broken ? 2 : 0) + (a.hitAt > S.day - 12 ? 2.5 : 0) - (b.hitAt > S.day - 12 ? 2.5 : 0) + (Math.random() - .5) * 2.2).slice(0, Math.min(4, 1 + Math.floor(t / 60)));
     const hurt = p => {
       const r = E.rollSkill(p, 'acrobatics', hit.dr); let dmg = 0;
       for (let i = 0; i < hit.n; i++) dmg += d10();
@@ -824,7 +824,7 @@
       p.hp -= dmg;
       if (p.hp < 0) { kill(S, p, 'Killed by falling debris.'); lines.push(`${p.name} was killed.`); } else { if (p.hp === 0) p.hp = 1; lines.push(`${p.name} was hit for ${dmg}.`); }
     };
-    rooms.forEach(r => { r.broken = true; lines.unshift(`${R(r).name} was smashed.`); home(S).filter(p => p.room === r.id).forEach(hurt); });
+    rooms.forEach(r => { r.broken = true; r.hitAt = S.day; lines.unshift(`${R(r).name} was smashed.`); home(S).filter(p => p.room === r.id).forEach(hurt); });
     { const safe = id => { const rr = id && E.roomOf(S, id); return rr && rr.row >= 3; }; home(S).filter(p => !safe(p.room) && !rooms.some(r => r.id === p.room) && Math.random() < .25).forEach(hurt); }
     if (Math.random() < .4) living(S).filter(p => p.away).forEach(hurt);
     home(S).forEach(p => addStress(S, p, 1));
