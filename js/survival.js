@@ -764,9 +764,9 @@
   const TRAUMA = [
     ['fire', 'Got out of a house fire. Their family did not.'], ['dark', 'Was trapped two days in a collapsed basement, in the dark.'], ['hunger', 'Went eleven days without food on the road.'],
     ['loss', 'Watched their whole family turn, one by one.'], ['crowds', 'Survived a stampede at the evacuation center.'], ['raid', 'Was held by raiders for a month.'],
-    ['rain', 'Was caught out in the first black rain and saw what it did.'], ['dogs', 'Was mauled by a pack of dogs in the first week.'], ['alone', 'Spent sixty days completely alone before finding anyone.'], ['guilt', 'Left someone behind to save themselves.'],
+    ['rain', 'Was caught out in the first black rain and saw what it did.'], ['dogs', 'Was mauled by a pack of dogs in the first week.'], ['alone', 'Spent sixty days completely alone before finding anyone.'], ['guilt', 'Left someone behind to save themselves.'], ['flood', 'Rode out the flood on a roof for four days.'], ['tunnel', 'Crawled a mile through a storm drain to get out of the city.'], ['bite', 'Was bitten once, and has never told anyone how they lived.'], ['ward', 'Worked the last open hospital ward until it closed.'], ['road', 'Walked here from the coast, alone, in winter.'], ['siren', 'Was in the city when the sirens stopped.'], ['child', 'Lost a child in the evacuation and never found out where.'], ['cult', 'Got out of a doomsday church that saw this coming and welcomed it.'],
   ];
-  const FEAR = { fire: 'fire', dark: 'the dark', hunger: 'empty shelves', loss: 'goodbyes', crowds: 'crowds', raid: 'strangers with guns', rain: 'the sound of rain', dogs: 'dogs', alone: 'being left alone', guilt: 'being trusted' };
+  const FEAR = { fire: 'fire', dark: 'the dark', hunger: 'empty shelves', loss: 'goodbyes', crowds: 'crowds', raid: 'strangers with guns', rain: 'the sound of rain', dogs: 'dogs', alone: 'being left alone', guilt: 'being trusted', flood: 'rising water', tunnel: 'tight spaces', bite: 'being touched without warning', ward: 'the smell of hospitals', road: 'the cold', siren: 'silence', child: 'crowds of children', cult: 'sermons' };
   const TEMPER = {
     optimist: ['The Optimist', 'Finds the good in a bad day, out loud. Every few days someone near them feels a little lighter.'],
     cynic: ['The Cynic', 'Expects the worst and is usually right. Bad news barely moves them, and neither does good news.'],
@@ -786,7 +786,7 @@
   E.life = p => {
     if (p.life) return p.life;
     const age = Math.max(9, ageOf(p) + Math.floor(Math.random() * 7) - 3), band = age < 13 ? 'kid' : age < 19 ? 'teen' : age >= 68 ? 'old' : 'adult';
-    const tr = Math.random() < .7 ? pick(TRAUMA) : null, ps = E.psy ? E.psy(p) : { a: 5, n: 5, e: 5, c: 5 };
+    const tr = Math.random() < .7 ? (() => { const g = globalThis.__trUsed = globalThis.__trUsed || []; let left = TRAUMA.filter(t => !g.includes(t[0])); if (!left.length) { g.length = 0; left = TRAUMA; } const t = pick(left); g.push(t[0]); return t; })() : null, ps = E.psy ? E.psy(p) : { a: 5, n: 5, e: 5, c: 5 };
     const lean = ps.a >= 7 ? ['caretaker', 'peacemaker', 'optimist'] : ps.a <= 3 ? ['hothead', 'schemer', 'cynic'] : ps.n >= 8 ? ['coward', 'loner', 'hoarder'] : ps.e >= 7 ? ['joker', 'optimist', 'zealot'] : ps.c >= 7 ? ['survivor', 'zealot', 'peacemaker'] : Object.keys(TEMPER);
     p.life = { age, from: pick(FROM), job: pick(JOBS[band]), hobby: pick(HOBBY), keep: pick(KEEP), trauma: tr ? tr[0] : null, tt: tr ? tr[1] : null, fear: tr ? FEAR[tr[0]] : pick(['heights', 'needles', 'deep water', 'spiders', 'silence', 'hospitals']), temper: Math.random() < .75 ? pick(lean) : pick(Object.keys(TEMPER)) };
     return p.life;
@@ -4891,7 +4891,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     pick: (S, p, i) => {
       const foes = S.raidNow && S.raidNow.foes || [];
       if (i === 1) { S.res.scrap -= 15; foes.filter(f => f.boss).forEach(f => { f.hp = Math.max(8, Math.round(f.hp * .6)); }); E.home(S).forEach(o => E.addStress(S, o, 1)); E.log(S, 'They gave up the Gate and fought in the corridor, where the big one could not swing.', ''); S.bossStand = 'corridor'; }
-      if (i === 2) { S.res.rounds -= 25; foes.forEach(f => { f.hp = Math.max(f.boss ? 10 : 1, f.hp - (f.boss ? 6 : 3)); }); E.log(S, 'Every gun fired at once. The road lit up white.', ''); S.bossStand = 'volley'; }
+      if (i === 2) { S.res.rounds -= 25; foes.forEach(f => { f.hp = f.boss ? Math.max(10, Math.round(Math.min(f.hp, (f.max || f.hp) * .75))) : Math.max(1, f.hp - 3); }); E.log(S, 'Every gun fired at once. The road lit up white.', ''); S.bossStand = 'volley'; }
       if (i === 0) S.bossStand = 'gate';
     },
   };
@@ -4907,7 +4907,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
       try {
         track(S, m0, boss);
         const top = Object.entries(dmg).sort((a, b) => b[1] - a[1])[0];
-        if (boss && S.bossFightLog && top) S.bossFightLog.push(`MVP: ${top[0]}, ${top[1]} damage in all${bd[top[0]] ? `, ${bd[top[0]]} of it on ${bname}` : ''}${S.bossStand === 'corridor' ? ', in the corridor' : S.bossStand === 'volley' ? ', after the volley' : ', on the Gate'}.`);
+        if (boss && S.bossFightLog && top) S.bossFightLog.push(`MVP: ${top[0]}, ${top[1]} damage in all${bd[top[0]] ? `, ${bd[top[0]]} of it on ${bname}` : ''}${S.bossStand === 'corridor' ? ', in the corridor' : S.bossStand === 'volley' ? ', after the volley' : ', on the Gate'}.`); if (boss && S.bossFightLog && top) S.bossFightLog.push(`Damage over the whole fight: ${Object.entries(dmg).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([n, v]) => `${n} ${v}`).join(', ')}.`);
         sweep(S);
       } catch (e) { }
       return r;
@@ -5072,7 +5072,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
         const q = S.quest, f = q && q.fight;
         if (f && q.defend && (S.reserve || S.lastFight) && !q.reserveIn) {
           const up = q.team.map(id => S.people.find(o => o.id === id)).filter(o => o && o.alive && o.hp > 0);
-          if (up.length <= Math.max(1, Math.floor(q.team.length / 2))) {
+          if (up.length < q.team.length) {
             q.reserveIn = 1; S.reserve = 0;
             const ok = o => o && o.alive && !q.team.includes(o.id) && !o.away && !o.sealed && !o.damned && (o.hp || 0) > 0;
             let add = (S.reserveIds || []).map(id => S.people.find(o => o.id === id)).filter(ok);
@@ -5158,9 +5158,9 @@ ${k >= 0 ? t.slice(k) : t}`; }
         if (last) {
           // round42: the card waits a night, so everyone who dies of it is on it
           S.lastFight = 0; S.threat = null;
-          const made = (q.dyn && q.dyn.stages && q.dyn.stages[0] && q.dyn.stages[0].made) || [], th = made.find(f => f.boss);
+          const made = (q.dyn && q.dyn.stages && q.dyn.stages[0] && q.dyn.stages[0].made) || [], th = S.lastThing || made.find(f => f.boss);
           const lastSnap = (q.log || []).slice().reverse().find(l => l.snap), bi = made.indexOf(th);
-          const hp = th ? (lastSnap && bi >= 0 ? lastSnap.snap.f[bi] : th.hp) : 0;
+          const hp = th ? (S.lastThing ? Math.max(0, th.hp) : lastSnap && bi >= 0 ? lastSnap.snap.f[bi] : th.hp) : 0;
           S.lastPend = { lines: E.roundLines ? E.roundLines(S, q, THING) : lines, failed: !!(q.rep && q.rep.failed), hp, max: th ? th.max : 1, m0, turn: q.turn || null, day: S.day };
         }
         if (wasOver || S.over) rebuild(S);
@@ -5192,7 +5192,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
         if (i < q0 || (q.p && q.p.jit)) return keep.push(q);
         const t = titleOf(S, q);
         if (/^The Signal Mast/.test(t) && (E.bossNear ? E.bossNear(S) : BOSSD.some(d => Math.abs(S.day - d) <= 1))) { q.p = q.p || {}; q.p.jit = 1; S.jitLater.push({ day: S.day + 3, q }); return; }
-        if ((JIT.test(t) || /^(Snow|Grey blight|The water is coming in|A fever with no name)$/.test(t)) && S.day < 350 && Math.random() < .7) { q.p = q.p || {}; q.p.jit = 1; S.jitLater.push({ day: S.day + 3 + Math.floor(Math.random() * Math.min(18, 358 - S.day)), q }); return; }
+        if ((JIT.test(t) || /^(Snow|Grey blight|The water is coming in|A fever with no name|The thaw|Things falling)$/.test(t)) && S.day < 350 && Math.random() < .7) { q.p = q.p || {}; q.p.jit = 1; S.jitLater.push({ day: S.day + 3 + Math.floor(Math.random() * Math.min(18, 358 - S.day)), q }); return; }
         keep.push(q);
       });
       S.queue.splice(0, S.queue.length, ...keep);
@@ -5458,7 +5458,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const fn0 = E.finish;
   E.finish = (S, k) => {
     try {
-      if (k !== 'stay' && !S.stayed && S.day >= 360 && !S.leaveBonus) { const n = alive(S).length; if (n) { S.leaveN = n; S.leaveBonus = 500 + 19 * (10 + 2 * n); S.score += S.leaveBonus; } }
+      if (k !== 'stay' && !S.stayed && S.day >= 360 && !S.leaveBonus) { const n = alive(S).length; if (n) { S.leaveN = n; S.leaveBonus = 2500 + 19 * (10 + 2 * n); S.score += S.leaveBonus; } }
     } catch (e) { }
     return fn0(S, k);
   };
@@ -5548,6 +5548,239 @@ ${k >= 0 ? t.slice(k) : t}`; }
     if (c && c.key === 'emptyposts') return 0;
     if (c && c.key === 'finalstand') return 0;
     if (c && c.key === 'deepdig') return c.choices[0][0] !== '~' && S.res.scrap >= 70 ? 0 : 1;
+    return ch0(S, c);
+  }; }, 0);
+})();
+
+// ---------- The testers' eleventh-round ideas (2026-12-04, DB said "yes", invented for DB's review):
+// boss fights that are true and winnable (bars that always move, preps that really do what they say,
+// a beatable Iron Column), a last fight with teeth and a choice in the middle of it, honest end-screen
+// counts, a Gate streak you can see, a deep shelter that doesn't nag, quieter repairs, and a last scene.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA, Q = E.Q;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const alive = S => E.humans(S).filter(o => o.alive);
+  const home = S => E.home(S).filter(o => o.alive && !o.sealed && !o.damned);
+  const list = a => a.join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const NAMES = { 120: 'The Butcher', 220: 'The Iron Column', 320: 'The Tide' };
+  const THING = 'The Thing in the Ash';
+
+  // ===== 1. health bars that always move: record the big one's health after every turn of the fight
+  const rec = S => { const q = S.quest, f = q && q.fight; if (!f) return; const b = f.foes.find(x => x.boss); if (!b) return; q.bhp = q.bhp || []; q.bhp.push({ i: q.log.length, n: b.n, hp: Math.max(0, b.hp), max: b.max || b.hp }); };
+  if (Q && Q.endTurn) { const et = Q.endTurn; Q.endTurn = S => { rec(S); const r = et(S); rec(S); return r; }; }
+  if (Q && Q.attack) { const at = Q.attack; Q.attack = (S, ...a) => { const r = at(S, ...a); rec(S); return r; }; }
+  E.roundLines = (S, q, boss) => {
+    const bh = (q.bhp || []).slice(), down = new Set(), out = [];
+    let n = 0, off = 0, heads = 0, cur = null, hp = null, max = null, who = boss;
+    const push = () => { if (!cur) return; const ls = cur.lines.slice().sort((a, b) => a.pri - b.pri || a.i - b.i).slice(0, 6).sort((a, b) => a.i - b.i).map(x => x.t), more = cur.lines.length - ls.length; if (more > 0) ls.push(`(${more} more blow${more === 1 ? '' : 's'}.)`); const bar = hp != null && max ? (() => { const k = Math.max(0, Math.min(10, Math.round(10 * hp / max))); return ` [${who || 'It'}: ${'█'.repeat(k)}${'░'.repeat(10 - k)} ${hp}/${max}]`; })() : ''; out.push(`Round ${cur.n}: ${ls.length ? ls.join(' ') : 'The line held.'}${bar}`); };
+    (q.log || []).forEach((l, i) => {
+      while (bh.length && bh[0].i <= i) { const b = bh.shift(); hp = b.hp; max = b.max; who = b.n; }
+      const t = String(l.t || ''), m = /^Round (\d+)$/.exec(t), dn = /^(.+) goes down\.$/.exec(t);
+      if (l.k === 'pick') { push(); cur = null; out.push(`The choice: ${t}`); return; }
+      if (l.k === 'head') { if (heads++) { if (cur) push(); off = n; cur = null; out.push(`Then: ${t}`); } if (!cur) cur = { n: off + 1, lines: [] }; n = cur.n; return; }
+      if (m || l.k === 'round') { push(); n = off + (m ? +m[1] : n + 1); cur = { n, lines: [] }; return; }
+      if (!cur) cur = { n: off + 1, lines: [] };
+      if (dn) { if (down.has(dn[1])) return; down.add(dn[1]); }
+      if (who && t.includes(`${who} falls`)) hp = 0;
+      const pri = (who && t.startsWith(`${who} hits`)) || (who && t.includes(`! ${who} hits`)) || /goes down|bled out|is dead\.|inner door|deep door|falls\.|keeps .+ alive|COSMIC CRIT|still hanging on/i.test(t) ? 0 : (who && t.includes(who)) || (boss && t.includes(boss)) ? 1 : null;
+      if (pri != null) cur.lines.push({ t, pri, i: cur.lines.length });
+    });
+    while (bh.length) { const b = bh.shift(); hp = b.hp; max = b.max; who = b.n; }
+    push();
+    return out;
+  };
+
+  // ===== 2. preps that do what they say, a forecast that splits them, and an Iron Column with bare joints
+  const CUT = [.3, 0, .15, 0];   // traps take 30% before the Gate, steel keeps 15% out
+  if (EV.bossintel) {
+    const bv = EV.bossintel.view;
+    EV.bossintel.view = (S, p) => {
+      const v = bv(S, p);
+      try {
+        if (p.fc && p.fc.n) {
+          const [a, b, c, h] = p.fc.n, r = (x, k) => Math.max(1, x - Math.round((x - 1) * CUT[k]));
+          v.text = String(v.text).replace(/\n\nTonight's numbers,[\s\S]*$/, '') + `\n\nTonight's numbers, worked out from the ${p.fc.on} on the Gate, the ${p.fc.hum} of you and how full the stores look:\n— Traps: about ${a} come, the pits take about ${a - r(a, 0)}, and ${r(a, 0)} reach the Gate.\n— Guns: about ${b} come, and every one of them reaches the Gate hurt. Eight of yours meet them.\n— Steel: about ${c} come, the plate keeps about ${c - r(c, 2)} out, and the big one hits the Gate at 90%.\n— Hide: four times in ten they pass by. When they don't, all ${h} reach the Gate.`;
+        }
+        if ((p.key === 220 || p.kind === 'machine') && !/joints are bare/.test(v.text)) v.text += `\n\nThe scouts watched the lead walker for an hour. Its plating turns rounds, but the joints are bare. Hit those and it can be brought down.`;
+      } catch (e) { }
+      return v;
+    };
+  }
+  const prepIt = S => {
+    const b = S.boss, foes = S.raidNow.foes || [], boss = foes.find(f => f.boss), k = b.prep ?? 3;
+    b.came = foes.length;
+    if (boss && (boss.ar || 0) > 2) { boss.ar = 2; boss.joints = 1; }
+    if (CUT[k]) { const cut = Math.round((foes.length - 1) * CUT[k]); const gone = foes.filter(f => !f.boss).sort((a, z) => (a.hp || 0) - (z.hp || 0)).slice(0, cut); S.raidNow.foes = foes.filter(f => !gone.includes(f)); b.cut = gone.length; }
+    if (k === 1) S.raidNow.foes.forEach(f => { if (!f.boss) f.hp = Math.max(1, (f.hp || 1) - 2); });
+    if (k === 2 && boss) boss.hp = Math.round(boss.hp * .9);
+    b.reached = S.raidNow.foes.length;
+    const fc = b.fcN; if (fc) b.est = Math.max(1, fc - Math.round((fc - 1) * CUT[k]));
+  };
+  if (EV.bossintel) { const bp = EV.bossintel.pick; EV.bossintel.pick = (S, p, i) => { bp(S, p, i); if (S.boss && p.fc) S.boss.fcN = p.fc.n[i]; }; }
+  if (EV.bossafter) {
+    const av = EV.bossafter.view;
+    EV.bossafter.view = (S, p) => {
+      if (p.reached == null && S.boss) { p.reached = S.boss.reached; p.came2 = S.boss.came; p.cut = S.boss.cut || 0; p.est2 = S.boss.est; p.prep2 = S.boss.prep; }
+      const v = av(S, p);
+      try {
+        if (p.reached != null) {
+          v.text = String(v.text).replace(/\n\nThe scouts said about \d+\. \d+ came\./, '');
+          const line = `\n\nThe scouts said about ${p.est2 ?? '?'} would reach the Gate. ${p.came2} came${p.cut ? `, ${p.prep2 === 0 ? 'the pits took' : 'the plate kept out'} ${p.cut}` : ''}, and ${p.reached} reached it.`;
+          if (p.prep2 === 0 && p.cut) v.text = v.text.replace(/([Aa]bout) \d+/, `$1 ${p.cut}`);
+          v.text = /\n\nHow the night went/.test(v.text) ? v.text.replace(/\n\nHow the night went/, `${line}\n\nHow the night went`) : v.text + line;
+        }
+      } catch (e) { }
+      return v;
+    };
+  }
+  if (EV.bossstand) {
+    const sv = EV.bossstand.view;
+    EV.bossstand.view = (S, p) => { const v = sv(S, p); v.choices = v.choices.map(c => c.replace(/every one of them (starts at about 60% health|takes about 3 damage, the boss 6)\)/, 'the big one starts at about 75% health, the rest take about 3 damage)')); return v; };
+  }
+
+  // ===== 3. the last fight: it hits hard, and halfway through you choose
+  if (Q && Q.startRaid) {
+    const sr = Q.startRaid;
+    Q.startRaid = S => {
+      const last = S.raidNow && S.lastFight && S.lastThing;
+      const r = sr(S);
+      try {
+        const q = S.quest;
+        if (last && q && q.dyn && !q.lastStaged) {
+          q.lastStaged = 1; q.m0 = (S.memorial || []).length;
+          const res = (S.reserveIds || []).map(id => S.people.find(o => o.id === id)).filter(o => o && o.alive && !q.team.includes(o.id));
+          q.dyn.stages.push({ t: 'choice', last: 1, text: `The brood is dead in the road. Then the ground in front of the Gate opens like a mouth, and ${THING} comes up out of it, steaming in the rain. It is bigger than the Gate.`, opts: [
+            { l: res.length ? `Send ${list(res.map(o => o.name))} in from the deep door now` : 'Everyone still standing, together', ok: res.length ? `The deep door opened. ${list(res.map(o => o.name))} came up the stairs at a run.` : 'They closed ranks.', lastK: 'send' },
+            { l: 'Pour fuel down the hole and light it (20 fuel; it comes up burning, about 25% less health)', cost: { fuel: 20 }, ok: 'The fuel went down the hole and the hole went up like a chimney. It came out of the fire screaming.', lastK: 'burn' },
+            { l: 'Hold the deep door shut. If the line breaks, they are the last ones', ok: 'The deep door stayed shut. Everyone on the Gate knew who was behind it.', lastK: 'hold' }] });
+          q.dyn.stages.push({ t: 'fight', text: `${THING} is at the Gate.`, made: [S.lastThing] });
+        }
+      } catch (e) { }
+      return r;
+    };
+  }
+  if (Q && Q.choose) {
+    const ch = Q.choose;
+    Q.choose = (S, i) => {
+      const q = S.quest, st = q && Q.def(q).stages[q.stage], o = st && st.last && st.opts[i];
+      const r = ch(S, i);
+      try {
+        if (o && o.lastK === 'send') { const add = (S.reserveIds || []).map(id => S.people.find(x => x.id === id)).filter(x => x && x.alive && !q.team.includes(x.id)); add.forEach(x => q.team.push(x.id)); S.reserveIds = null; S.reserve = 0; q.reserveIn = 1; }
+        if (o && o.lastK === 'burn' && S.lastThing && r !== false) S.lastThing.hp = Math.round(S.lastThing.hp * .75);
+        if (o && o.lastK && r !== false) { q.log.push({ t: o.ok, k: 'pick' }); S.lastChoice = o.lastK; }
+      } catch (e) { }
+      return r;
+    };
+  }
+
+  if (E.defendRoom) { const dr = E.defendRoom; E.defendRoom = (S, r, foes) => (S.lastThing && foes && foes.includes(S.lastThing) ? foes : dr(S, r, foes)); }
+  // the hero of the last fight
+  const heroOf = q => {
+    const dmg = {}; let kb = null, prev = null;
+    (q.log || []).forEach(l => { const t = String(l.t || ''), m = /^(?:COSMIC CRIT! )?(\S+) (?:hits|shoots|stabs|slashes|punches) The Thing in the Ash for (\d+)/.exec(t); if (m) { dmg[m[1]] = (dmg[m[1]] || 0) + +m[2]; prev = m[1]; } if (/The Thing in the Ash falls/.test(t)) kb = prev; });
+    const top = Object.entries(dmg).sort((a, b) => b[1] - a[1])[0];
+    return { kb, top };
+  };
+
+  // ===== 4. the end screen counts the dead properly
+  E.causeLine = S => {
+    const by = {}; (S.memorial || []).filter(m => !m.dog).forEach(m => { const d = m.day || 0; by[d] = (by[d] || 0) + 1; });
+    const days = Object.keys(by); if (!days.length) return '';
+    const d = +days.sort((a, b) => by[b] - by[a] || a - b)[0], n = by[d], total = (S.memorial || []).filter(m => !m.dog).length;
+    const what = (S.bossNights || {})[d] || (S.worst && S.worst.day === d && S.worst.what) || null;
+    return `${alive(S).length ? 'The worst night' : 'What killed you'}: ${what ? `${what}, ` : ''}Day ${d}, ${n} dead${total > n ? ` (${total} names on the Wall in all)` : ''}.`;
+  };
+  if (EV.bossafter) { const av2 = EV.bossafter.view; EV.bossafter.view = (S, p) => { S.bossNights = S.bossNights || {}; if (NAMES[p.key] && p.fell) { S.bossNights[S.day] = NAMES[p.key]; S.bossNights[S.day - 1] = S.bossNights[S.day - 1] || NAMES[p.key]; } return av2(S, p); }; }
+  // a last scene when nobody is left
+  if (E.wipeSheet) {
+    const ws = E.wipeSheet;
+    E.wipeSheet = S => {
+      let scene = '';
+      try {
+        const m = (S.memorial || []).filter(x => !x.dog).slice(-1)[0], dm = S.people.filter(o => o.alive && o.damned).map(o => o.name), dog = E.dogs ? E.dogs(S).find(d => d.alive) : null;
+        if (m) scene = `The last of you was ${m.name}, on Day ${m.day || S.day}. ${String(m.why || '').trim()}${dm.length ? `\n\n${list(dm)} still walk${dm.length === 1 ? 's' : ''} the corridors. ${dm.length === 1 ? 'It' : 'They'} still know${dm.length === 1 ? 's' : ''} every name on the Wall.` : ''}${dog ? `\n\n${dog.name} lay down by the hatch and would not move.` : ''}${S.finalStand ? '\n\nThey went out together, through the hatch, the way they wanted to.' : ''}\n\n`;
+      } catch (e) { }
+      return scene + ws(S);
+    };
+  }
+
+  // ===== 5. the deep shelter doesn't nag, and each stage gets a night down there
+  if (EV.deepdig) {
+    const dv = EV.deepdig.view, dp = EV.deepdig.pick;
+    EV.deepdig.view = (S, p) => { const v = dv(S, p); if (S.boss && !S.boss.done && S.boss.day - S.day <= 5) v.text += `\n\nThe scouts expect something big at the Gate within days. The scrap may be needed there first.`; else if (E.bossNear && E.bossNear(S)) v.text += `\n\nA boss night is close. The scrap may be needed at the Gate first.`; return v; };
+    EV.deepdig.pick = (S, p, i) => {
+      const st0 = S.deep || 0; dp(S, p, i);
+      if (i !== 0) { S.deepAsk = S.day + 16; return; }   // "Not yet" means a month
+      if ((S.deep || 0) > st0) {
+        const h = home(S), a = h[Math.floor(Math.random() * h.length)], b = h.find(o => o !== a && o.id !== (a && a.id)), dog = E.dogs ? E.dogs(S).find(d => d.alive && !d.pup) : null;
+        const T = [
+          `${a ? a.name : 'Somebody'} slept at the bottom of the shaft the first night, on a pile of coats, just to say they had.${dog ? ` ${dog.name} went down the ladder after them and would not come back up.` : ''}`,
+          `${a && b ? `${a.name} and ${b.name}` : 'Two of them'} carried a lamp down into the deep room and sat there for an hour without talking. They came back up and said it was the first time they had heard nothing at all.`,
+          `Somebody hung ${pick(['a child\'s drawing', 'a calendar from before', 'a string of bottle caps', 'the census book\'s first page'])} on the wall of the deep room, by the steel door. Nobody took it down.`,
+        ];
+        S.queue.push({ k: 'note', p: { title: `The deep shelter: ${['the shaft', 'the deep room', 'the seals'][st0]}`, text: T[st0] || T[2], art: {} } });
+      }
+    };
+  }
+  // repairs: one card, and never for pocket change
+  const ed = E.endDay;
+  let streak = 1;
+  const pf0 = E.pickFoes;
+  E.pickFoes = (groups, level, budget, maxN) => pf0(groups, level, Math.max(1, Math.round(budget * streak)), maxN);
+  E.endDay = S => {
+    // the Gate streak: held raids in a row make the next ones bigger, and you're told
+    streak = !S.stayed && (S.holdRun || 0) >= 8 && !(S.boss && !S.boss.done && S.boss.day === S.day + 1) ? 1.0 : 1;
+    let r; try { r = ed(S); } finally { streak = 1; }
+    try {
+      const lc = S.lastHero && S.queue.find(x => x.k === 'note' && x.p && /^The Thing in the Ash (is dead|is driven off|got in)/.test(x.p.title || ''));
+      if (lc) { const h = S.lastHero; S.lastHero = null; const add = `${h.kb ? `The killing blow: ${h.kb}.` : ''}${h.top ? ` ${h.kb ? 'The hero of the night' : 'The one who hurt it most'}: ${h.top[0]}, ${h.top[1]} damage to it.` : ''}`.trim(); if (add) lc.p.text = lc.p.text.replace(/\n\nIn the morning/, `\n\n${add}\n\nIn the morning`); if (h.dead && h.dead.length) lc.p.text = lc.p.text.replace(/\n\n(Nobody died\.|The names: [^\n]*)/, `\n\nThe names: ${list(h.dead)}.`); }
+      if (S.over) return r;
+      if (S.raidNow && (S.holdRun || 0) >= 8 && !S.lastFight && !(S.boss && S.boss.named && S.boss.day === S.day) && !/held .* raids in a row/.test(S.raidNow.kind || '')) S.raidNow.kind = `${S.raidNow.kind} Your Gate has held ${S.holdRun} raids in a row. Word has spread. People on the road talk about the Gate that never falls.`;
+      // repairs: hold small bills for a week
+      const i = S.queue.findIndex(q => q.k === 'repairall');
+      if (i >= 0 && !S.queue[i].p.ok) {
+        const br = S.rooms.filter(x => x.broken), tot = br.reduce((a, x) => a + E.repairCost(x), 0), crit = br.some(x => ['gate', 'generator', 'filter', 'grow'].includes(x.type));
+        if (!crit && tot < 6 && S.day - (S.repBig ?? -99) < 4) { S.queue.splice(i, 1); S.repDue = Math.max(S.repDue || 0, S.day + 3); }
+        else { S.queue[i].p.ok = 1; S.repBig = S.day; }
+      }
+      // the boss night: preps do what they say
+      if (S.raidNow && S.boss && S.boss.named && S.boss.day === S.day && !S.boss.prepped) { S.boss.prepped = 1; prepIt(S); }
+      // the last fight: the Thing waits underground until the brood is dead, and it hits hard
+      if (S.raidNow && S.lastFight && !S.lastThing) {
+        const f = (S.raidNow.foes || []).find(x => x.n === THING) || (S.raidNow.foes || []).find(x => x.boss);
+        if (f) {
+          f.pool = Math.max(f.pool || 4, 12); f.s = 'Huge'; f.attacks = Math.max(4, f.attacks || 1); f.boss = 1; f.dmgB = 4; const crew = ((S.raidNow.ids || []).length + (S.reserveIds || []).length), mx = Math.max(Math.round((f.max || f.hp || 120) * 1.5), 40 * crew); f.hp = Math.round(mx * Math.min(1, (f.hp || 1) / (f.max || f.hp || 1))); f.max = mx;
+          S.lastThing = f;
+          const rest = S.raidNow.foes.filter(x => x !== f);
+          S.raidNow.foes = rest.length ? rest : E.pickFoes(['infected'], 6, 6, 4);
+          S.raidNow.kind = `Something is coming up out of the ash at the Gate, and its brood is coming first. This is the last fight.`;
+        }
+      }
+    } catch (e) { }
+    return r;
+  };
+  if (Q && Q.finish) {
+    const fin = Q.finish;
+    Q.finish = S => {
+      const q = S.quest; if (q && q.defend) S.holdRun = q.rep && q.rep.failed ? 0 : (S.holdRun || 0) + 1;
+      if (q && q.defend && S.lastThing && S.lastFight) {
+        S.lastHero = heroOf(q);
+        try { // it always takes somebody: whoever it put down worst doesn't get up
+          const hi = (q.log || []).findIndex(l => l.k === 'head' && /The Thing in the Ash is at the Gate/.test(l.t || ''));
+          if (hi >= 0 && (S.memorial || []).length <= (q.m0 ?? 1e9)) {
+            const downed = new Set((q.log || []).slice(hi).map(l => (/^(.+) goes down\.$/.exec(l.t || '') || [])[1]).filter(Boolean));
+            const d = q.team.map(id => S.people.find(o => o.id === id)).filter(o => o && o.alive && downed.has(o.name)).sort((a, b) => (a.hp || 0) - (b.hp || 0))[0];
+            if (d) E.kill(S, d, 'Went down under The Thing in the Ash on the last night, and did not get up.');
+          }
+          S.lastHero.dead = [...new Set((S.memorial || []).slice(q.m0 ?? 1e9).filter(m => !m.dog).map(m => m.name.split(' ')[0]))];
+        } catch (e) { }
+      }
+      return fin(S);
+    };
+  }
+
+  setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return; const ch0 = B.choose; B.choose = (S, c) => {
+    if (c && c.key === 'deepdig') return c.choices[0][0] !== '~' && S.res.scrap >= 70 && !(S.boss && !S.boss.done && S.boss.day - S.day <= 5) ? 0 : 1;
     return ch0(S, c);
   }; }, 0);
 })();

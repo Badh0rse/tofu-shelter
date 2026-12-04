@@ -267,7 +267,7 @@
   };
   function foeAttack(S, foe, t) {
     const q = S.quest, f = q.fight, er = 6 + (BAND[foe.s] - BAND.Medium), r = E.roll(Math.max(1, foe.pool - (f.flare === f.round ? 2 : 0)), Math.max(1, Math.min(10, er)));
-    let dmg = r.succ;
+    let dmg = r.succ + (r.succ > 0 ? foe.dmgB || 0 : 0);
     const roll = { dice: r.dice, dr: er, crit: r.crit };
     if (r.crit) { dmg = foe.pool * 2; E.addStress(S, t, 1); }
     if (dmg <= 0) { say(S, `${foe.n} misses ${t.name}.`, '', roll); return; }
