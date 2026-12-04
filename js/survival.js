@@ -4770,7 +4770,11 @@ ${k >= 0 ? t.slice(k) : t}`; }
       ['Ending', S.ending ? S.ending.t : 'nobody left', bonus],
     ];
     const known = rows.reduce((a, x) => a + x[2], 0);
-    rows.push(['Quests, rescues, good calls and story', `${st.rescued || 0} rescued`, S.dayN ? S.score - known : Math.max(0, S.score - known)]);
+    const lump = S.dayN ? S.score - known : Math.max(0, S.score - known), qn = Object.values(S.qcount || {}).reduce((a, v) => a + v, 0);
+    const qs = Math.max(0, Math.min(lump, Math.round(S.scQ || 0))), cs = Math.max(0, Math.min(lump - qs, Math.round(S.scC || 0)));
+    rows.push(['Quests and runs', `${qn} quest${qn === 1 ? '' : 's'} finished`, qs]);
+    rows.push(['Rescues and good calls on cards', `${st.rescued || 0} rescued`, cs]);
+    rows.push(['Story and everything else', 'the rest', lump - qs - cs]);
     rows.push(['Alive at the end', alive(S).length, 0]);
     S.scoreSheet = Object.fromEntries(rows.map(x => [x[0], x[2]]));
     let b = {}; try { b = JSON.parse(localStorage.getItem('tofu.shelter.best') || '{}'); } catch (e) { }
@@ -5330,9 +5334,9 @@ ${k >= 0 ? t.slice(k) : t}`; }
     const sx = E.END.stay.x;
     E.END.stay.x = S => { let t = sx(S); if (S.lastOut && OUT[S.lastOut]) t = t.replace('and something in the ash has started to dig toward you.', OUT[S.lastOut].end); if (S.deep) t += ` The deep shelter you dug in the last months held ${S.deep >= 3 ? 'all the way down' : 'where it mattered'}.`; return t; };
   }
-  const lastCard = S => {
+  const lastCard = E.lastCard = S => {
     const L = S.lastPend; S.lastPend = null;
-    const out = !L.failed ? 'killed' : L.hp <= L.max * .4 ? 'off' : 'in', o = OUT[out];
+    const out = !L.failed ? 'killed' : 'in', o = OUT[out];
     S.lastOut = out; S.thingPts = o.pts; S.score = Math.max(0, S.score + o.pts);
     const dead = [...new Set((S.memorial || []).slice(L.m0).filter(m => !m.dog).map(m => m.name.split(' ')[0]))];
     E.say(S, out === 'killed' ? `${THING} is dead` : out === 'off' ? `${THING} is driven off` : `${THING} got in`, `${L.lines && L.lines.length ? `How the night went:\n${L.lines.join('\n')}\n\n` : ''}${o.t}${L.turn ? `\n\nThe turning point: ${L.turn}.` : ''}${dead.length ? `\n\nThe names: ${list(dead)}.` : '\n\nNobody died.'}\n\nIn the morning the noise in the sky had stopped.\n\n(${THING}: ${out === 'killed' ? 'killed' : out === 'off' ? 'driven off' : 'got in'}, ${o.pts > 0 ? '+' : '−'}${Math.abs(o.pts).toLocaleString()} points.)`);
@@ -5361,7 +5365,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
   }
 
   // ===== 5. builders: a deep shelter, repairs in one card, and a warning when life support is empty
-  const DEEP = [
+  const DEEP = E.DEEP = [
     { n: 'the shaft', cost: { scrap: 40, fuel: 15 }, t: 'A shaft below the lowest level, straight down through the rock, braced with rail.' },
     { n: 'the deep room', cost: { scrap: 50, food: 30 }, t: 'A room at the bottom of the shaft, big enough for everyone to lie down, cut by hand. The people who cut it ate double.' },
     { n: 'the seals', cost: { scrap: 40, fuel: 20, meds: 10 }, t: 'Steel doors, air filters and a water cistern, so the deep room can be shut for weeks.' },
@@ -5458,7 +5462,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const fn0 = E.finish;
   E.finish = (S, k) => {
     try {
-      if (k !== 'stay' && !S.stayed && S.day >= 360 && !S.leaveBonus) { const n = alive(S).length; if (n) { S.leaveN = n; S.leaveBonus = 2500 + 19 * (10 + 2 * n); S.score += S.leaveBonus; } }
+      if (k !== 'stay' && !S.stayed && S.day >= 360 && !S.leaveBonus) { const n = alive(S).length; if (n) { S.leaveN = n; S.leaveBonus = 4000 + 19 * (10 + 2 * n); S.score += S.leaveBonus; } }
     } catch (e) { }
     return fn0(S, k);
   };
@@ -5534,7 +5538,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
       const n = E.needs(S), low = S.res.water / Math.max(.1, n.water) < 6 || S.res.food / Math.max(.1, n.food) < 6;
       if (low && S.rooms.some(x => LIFE.includes(x.type) && !x.broken && !E.workers(S, x).length) && home(S).length >= 2 && S.day - (S.postAsk ?? -99) >= 12 && E.emptyFill && E.emptyFill(S, true)) { S.postAsk = S.day; S.queue.unshift({ k: 'emptyposts', p: {} }); }
       // the deep shelter, offered from Day 200
-      if ((S.deep || 0) < 3 && S.day >= 200 && S.day < 362 && !S.stayed && S.day - (S.deepAsk ?? -99) >= 14 && !E.bossNear(S) && canPay(S, DEEP[S.deep || 0].cost) && !S.queue.some(q => q.k === 'deepdig')) { S.deepAsk = S.day; S.queue.push({ k: 'deepdig', p: {} }); }
+      if ((S.deep || 0) < 3 && S.day >= 200 && S.day < 364 && !S.stayed && S.day - (S.deepAsk ?? -99) >= 14 && !E.bossNear(S) && (E.deepCanTry ? E.deepCanTry(S) : canPay(S, DEEP[S.deep || 0].cost)) && !S.queue.some(q => q.k === 'deepdig')) { S.deepAsk = S.day; S.queue.push({ k: 'deepdig', p: {} }); }
       // a last stand instead of a quiet death
       const h = alive(S);
       if (!S.finalAsk && h.length && h.length <= 4 && S.day >= 60 && !S.stayed && (S.res.water < n.water * 1.5 || S.res.food < n.food * 1.5)) { S.finalAsk = 1; S.queue.unshift({ k: 'finalstand', p: {} }); }
@@ -5591,7 +5595,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
   };
 
   // ===== 2. preps that do what they say, a forecast that splits them, and an Iron Column with bare joints
-  const CUT = [.3, 0, .15, 0];   // traps take 30% before the Gate, steel keeps 15% out
+  const CUT = [.22, .15, .12, 0];   // traps take 22% before the Gate, the volley turns 15% back, steel keeps 12% out
   if (EV.bossintel) {
     const bv = EV.bossintel.view;
     EV.bossintel.view = (S, p) => {
@@ -5599,7 +5603,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
       try {
         if (p.fc && p.fc.n) {
           const [a, b, c, h] = p.fc.n, r = (x, k) => Math.max(1, x - Math.round((x - 1) * CUT[k]));
-          v.text = String(v.text).replace(/\n\nTonight's numbers,[\s\S]*$/, '') + `\n\nTonight's numbers, worked out from the ${p.fc.on} on the Gate, the ${p.fc.hum} of you and how full the stores look:\n— Traps: about ${a} come, the pits take about ${a - r(a, 0)}, and ${r(a, 0)} reach the Gate.\n— Guns: about ${b} come, and every one of them reaches the Gate hurt. Eight of yours meet them.\n— Steel: about ${c} come, the plate keeps about ${c - r(c, 2)} out, and the big one hits the Gate at 90%.\n— Hide: four times in ten they pass by. When they don't, all ${h} reach the Gate.`;
+          v.text = String(v.text).replace(/\n\nTonight's numbers,[\s\S]*$/, '') + `\n\nTonight's numbers, worked out from the ${p.fc.on} on the Gate, the ${p.fc.hum} of you and how full the stores look:\n— Traps: about ${a} come, the pits take about ${a - r(a, 0)}, and ${r(a, 0)} reach the Gate.\n— Guns: about ${b} come, the volley turns about ${b - r(b, 1)} back, and ${r(b, 1)} reach the Gate hurt. Eight of yours meet them.\n— Steel: about ${c} come, the plate keeps about ${c - r(c, 2)} out, and the big one hits the Gate at 90%.\n— Hide: four times in ten they pass by. When they don't, all ${h} reach the Gate.`;
         }
         if ((p.key === 220 || p.kind === 'machine') && !/joints are bare/.test(v.text)) v.text += `\n\nThe scouts watched the lead walker for an hour. Its plating turns rounds, but the joints are bare. Hit those and it can be brought down.`;
       } catch (e) { }
@@ -5610,6 +5614,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     const b = S.boss, foes = S.raidNow.foes || [], boss = foes.find(f => f.boss), k = b.prep ?? 3;
     b.came = foes.length;
     if (boss && (boss.ar || 0) > 2) { boss.ar = 2; boss.joints = 1; }
+    if (boss) { boss.dmgB = 2; boss.attacks = Math.max(2, boss.attacks || 1); }
     if (CUT[k]) { const cut = Math.round((foes.length - 1) * CUT[k]); const gone = foes.filter(f => !f.boss).sort((a, z) => (a.hp || 0) - (z.hp || 0)).slice(0, cut); S.raidNow.foes = foes.filter(f => !gone.includes(f)); b.cut = gone.length; }
     if (k === 1) S.raidNow.foes.forEach(f => { if (!f.boss) f.hp = Math.max(1, (f.hp || 1) - 2); });
     if (k === 2 && boss) boss.hp = Math.round(boss.hp * .9);
@@ -5625,8 +5630,8 @@ ${k >= 0 ? t.slice(k) : t}`; }
       try {
         if (p.reached != null) {
           v.text = String(v.text).replace(/\n\nThe scouts said about \d+\. \d+ came\./, '');
-          const line = `\n\nThe scouts said about ${p.est2 ?? '?'} would reach the Gate. ${p.came2} came${p.cut ? `, ${p.prep2 === 0 ? 'the pits took' : 'the plate kept out'} ${p.cut}` : ''}, and ${p.reached} reached it.`;
-          if (p.prep2 === 0 && p.cut) v.text = v.text.replace(/([Aa]bout) \d+/, `$1 ${p.cut}`);
+          const line = `\n\nThe scouts said about ${p.est2 ?? '?'} would reach the Gate. ${p.came2} came${p.cut ? `, ${p.prep2 === 0 ? 'the pits took' : p.prep2 === 1 ? 'the guns turned back' : 'the plate kept out'} ${p.cut}` : ''}, and ${p.reached} reached it.`;
+          if (p.prep2 < 3 && p.cut) v.text = v.text.replace(/([Aa]bout) \d+/, `$1 ${p.cut}`);
           v.text = /\n\nHow the night went/.test(v.text) ? v.text.replace(/\n\nHow the night went/, `${line}\n\nHow the night went`) : v.text + line;
         }
       } catch (e) { }
@@ -5740,7 +5745,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
       const i = S.queue.findIndex(q => q.k === 'repairall');
       if (i >= 0 && !S.queue[i].p.ok) {
         const br = S.rooms.filter(x => x.broken), tot = br.reduce((a, x) => a + E.repairCost(x), 0), crit = br.some(x => ['gate', 'generator', 'filter', 'grow'].includes(x.type));
-        if (!crit && tot < 6 && S.day - (S.repBig ?? -99) < 4) { S.queue.splice(i, 1); S.repDue = Math.max(S.repDue || 0, S.day + 3); }
+        if (!crit && ((tot < 5 && S.day - (S.repBig ?? 0) < 10) || (S.res.scrap || 0) < Math.min(tot, 2))) { S.queue.splice(i, 1); S.repDue = Math.max(S.repDue || 0, S.day + 3); }
         else { S.queue[i].p.ok = 1; S.repBig = S.day; }
       }
       // the boss night: preps do what they say
@@ -5781,6 +5786,138 @@ ${k >= 0 ? t.slice(k) : t}`; }
 
   setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return; const ch0 = B.choose; B.choose = (S, c) => {
     if (c && c.key === 'deepdig') return c.choices[0][0] !== '~' && S.res.scrap >= 70 && !(S.boss && !S.boss.done && S.boss.day - S.day <= 5) ? 0 : 1;
+    return ch0(S, c);
+  }; }, 0);
+})();
+
+// ---------- The testers' twelfth-round ideas (2026-12-04, DB said "yes", invented for DB's review):
+// a last fight you can read (its result card first, with its dead, killing blow and hero), boss nights that
+// start where they say, a Gate streak you see, a score sheet split into quests / cards / story, clean text
+// when one person is left, no cards for the dead, and a deep shelter you can pay for a bit at a time.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, D = globalThis.SHELTER_DATA, Q = E.Q;
+  const alive = S => E.humans(S).filter(o => o.alive);
+  const home = S => E.home(S).filter(o => o.alive && !o.sealed && !o.damned);
+  const list = a => a.join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const purge = S => { try { if (E.purgeCards) E.purgeCards(S); } catch (e) { } };
+
+  // ===== 1. the score sheet: where the points came from
+  const NOT = ['bossafter', 'q_end', 'lastraid', 'bossstand', 'bossintel', 'skyfall'];
+  if (E.decide) { const dc = E.decide; E.decide = (S, i) => { const k = S.queue[0] && S.queue[0].k, s0 = S.score || 0; const r = dc(S, i); try { if (k && !NOT.includes(k) && !S.quest) S.scC = (S.scC || 0) + ((S.score || 0) - s0); } catch (e) { } return r; }; }
+
+  // ===== 2. the big one's health before the first round, so the % on the card is the % in the fight
+  if (Q && Q.startRaid) {
+    const sr = Q.startRaid;
+    Q.startRaid = S => {
+      const r = sr(S);
+      try { const q = S.quest, st = q && q.dyn && q.dyn.stages && q.dyn.stages[0], b = st && (st.made || []).find(f => f.boss); if (b) { q.bhp = q.bhp || []; q.bhp.unshift({ i: 0, n: b.n, hp: Math.max(0, b.hp), max: b.max || b.hp, pre: 1 }); } } catch (e) { }
+      return r;
+    };
+  }
+  if (E.roundLines) {
+    const rl = E.roundLines;
+    E.roundLines = (S, q, boss) => {
+      const out = rl(S, q, boss);
+      try { const p = (q.bhp || []).find(x => x.pre); if (p && p.max) { const k = Math.max(0, Math.min(10, Math.round(10 * p.hp / p.max))); out.unshift(`Before the first round: ${p.n} came at the Gate with ${p.hp} of ${p.max} health (${Math.round(100 * p.hp / p.max)}%). [${'█'.repeat(k)}${'░'.repeat(10 - k)}]`); } } catch (e) { }
+      return out;
+    };
+  }
+
+  // ===== 3. quests, the Gate streak, and a last fight whose card comes first
+  if (Q && Q.finish) {
+    const fin = Q.finish;
+    Q.finish = S => {
+      const q = S.quest, s0 = S.score || 0, def = q && q.defend, h0 = S.holdRun || 0;
+      const r = fin(S);
+      try {
+        if (q && !def) S.scQ = (S.scQ || 0) + ((S.score || 0) - s0);
+        // the streak, told at 8, 16, 24...
+        if (def && (S.holdRun || 0) > h0 && S.holdRun % 8 === 0 && !S.stayed) {
+          const n = S.holdRun, pts = n * 25; S.score += pts; S.scQ = (S.scQ || 0) + pts;
+          E.say(S, `The Gate has held ${n} times in a row`, `${['Somebody started scratching a mark on the Gate post for every night it held. Tonight there are', 'The marks on the Gate post have run out of room on one side. They started on the other. There are', 'The kids count the marks on the Gate post out loud now, every morning. Today it was'][Math.min(2, n / 8 - 1)]} ${n}.\n\nWord gets around on the road. People talk about the Gate that never falls.\n\n(Gate streak: ${n} held in a row, +${pts} points. One fall and the count starts again.)`, {});
+        }
+        // the last fight: its card right now, before the bodies and the roll call
+        if (S.lastPend && E.lastCard) {
+          const n0 = S.queue.length; E.lastCard(S);
+          const ix = S.queue.findIndex((x, j) => j >= n0 - 1 && x.k === 'note' && x.p && /^The Thing in the Ash /.test(x.p.title || ''));
+          if (ix >= 0) {
+            const c = S.queue.splice(ix, 1)[0], h = S.lastHero; S.lastHero = null;
+            if (h) {
+              const add = `${h.kb ? `The killing blow: ${h.kb}.` : ''}${h.top ? ` ${h.kb ? 'The hero of the night' : 'The one who hurt it most'}: ${h.top[0]}, ${h.top[1]} damage to it.` : ''}`.trim();
+              if (add) c.p.text = c.p.text.replace(/\n\nIn the morning/, `\n\n${add}\n\nIn the morning`);
+              if (h.dead && h.dead.length) c.p.text = c.p.text.replace(/\n\n(Nobody died\.|The names: [^\n]*)/, `\n\nThe names: ${list(h.dead)}.`);
+            }
+            if (q && q.rep && q.rep.failed) c.p.text = c.p.text.replace(/^/, 'The Gate fell. ');
+            S.queue.unshift(c);
+          }
+        }
+      } catch (e) { }
+      purge(S);
+      return r;
+    };
+  }
+
+  // ===== 4. clean text when one person is left, and no cards for the dead
+  if (EV.salvage) {
+    const sv = EV.salvage.view;
+    EV.salvage.view = (S, p) => { const v = sv(S, p); if (home(S).length < 2) { v.text = String(v.text).replace(/whoever goes/g, 'whoever is left'); v.choices = v.choices.map(c => c.replace(/[Ss]end two people|two people/g, m => (m[0] === 'S' ? 'Go yourself' : 'the last of you'))); } return v; };
+  }
+  const say0 = E.say;
+  E.say = (S, title, text, art) => { if (alive(S).length <= 2 && /^Accusations$/.test(title || '')) return; return say0(S, title, text, art); };
+
+  // ===== 5. the deep shelter: pay a bit at a time, and know when the next big night is
+  const DEEP = E.DEEP, canPay = (S, c) => Object.entries(c).every(([k, v]) => (S.res[k] || 0) >= v);
+  const rem = S => { const m = DEEP && DEEP[S.deep || 0]; if (!m) return null; const pd = S.deepPaid || {}, o = {}; Object.entries(m.cost).forEach(([k, v]) => { const x = Math.max(0, v - (pd[k] || 0)); if (x) o[k] = x; }); return o; };
+  const has = (S, c) => Object.entries(c).some(([k, v]) => v > 0 && (S.res[k] || 0) >= Math.min(v, 5));
+  E.deepCanTry = S => { const c = rem(S); return !!c && (canPay(S, c) || has(S, c)); };
+  const nextBoss = S => { const d = Object.values(S.bossDays || {}).filter(x => x > S.day).sort((a, b) => a - b)[0]; return d ? d - S.day : null; };
+  if (EV.deepdig && DEEP) {
+    const dv = EV.deepdig.view, dp = EV.deepdig.pick;
+    EV.deepdig.view = (S, p) => {
+      const v = dv(S, p);
+      try {
+        const m = DEEP[S.deep || 0], c = rem(S), full = canPay(S, c), pd = S.deepPaid || {};
+        const fmt = o => Object.entries(o).map(([k, x]) => `${x} ${D.RES_NAME[k].toLowerCase()}`).join(', ');
+        if (Object.keys(pd).length) v.text = String(v.text).replace(/Stage \d costs [^.]*\./, `Stage ${(S.deep || 0) + 1} still needs ${fmt(c)} (you have already put in ${fmt(pd)}).`);
+        const nb = nextBoss(S); v.text += nb != null ? `\n\nThe scouts expect the next big night in about ${nb} days.` : '';
+        const part = {}; Object.entries(c).forEach(([k, x]) => { const y = Math.min(x, Math.floor((S.res[k] || 0) * .5)); if (y > 0) part[k] = y; });
+        p.part = part;
+        v.choices = [`${full ? '' : '~'}${Object.keys(pd).length ? 'Finish' : 'Dig'} ${m.n}${Object.keys(pd).length ? ` (${fmt(c)})` : ''}`, `${!full && Object.keys(part).length ? '' : '~'}Put in what you can spare (${Object.keys(part).length ? fmt(part) : 'nothing to spare'})`, 'Not yet'];
+      } catch (e) { }
+      return v;
+    };
+    EV.deepdig.pick = (S, p, i) => {
+      try {
+        const m = DEEP[S.deep || 0], c = rem(S);
+        if (i === 0 && canPay(S, c)) { const pd = S.deepPaid || {}; Object.entries(pd).forEach(([k, x]) => { S.res[k] += x; }); S.deepPaid = null; return dp(S, p, 0); }
+        if (i === 1 && p.part && Object.keys(p.part).length) {
+          S.deepPaid = S.deepPaid || {}; Object.entries(p.part).forEach(([k, x]) => { x = Math.min(x, S.res[k] || 0); S.res[k] -= x; S.deepPaid[k] = (S.deepPaid[k] || 0) + x; });
+          S.deepAsk = S.day - 4;   // ask again in about ten days
+          E.log(S, `The deep shelter: they put what they could spare toward ${m.n}. ${Object.keys(rem(S)).length ? 'Not finished yet.' : 'That covers it.'}`, 'good');
+          if (!Object.keys(rem(S)).length) { const pd = S.deepPaid; Object.entries(pd).forEach(([k, x]) => { S.res[k] += x; }); S.deepPaid = null; dp(S, p, 0); }
+          return;
+        }
+        return dp(S, p, i === 2 ? 1 : 1);
+      } catch (e) { return dp(S, p, i === 0 ? 0 : 1); }
+    };
+  }
+
+  // ===== 6. the morning after: clean queue, and a quiet night below
+  const ed = E.endDay;
+  E.endDay = S => {
+    const r = ed(S);
+    try {
+      purge(S);
+      if (S.stayed && !S.belowCozy && S.day >= S.stayed + 4 && !S.over) {
+        S.belowCozy = 1; const h = home(S), a = h[Math.floor(Math.random() * h.length)], b = h.find(o => o !== a);
+        E.say(S, 'Life below', `Down here the days have no shape, so they made one. Breakfast at the lamp, a story at the second lamp, and ${a && b ? `${a.name} and ${b.name}` : 'somebody'} walking the corridor with the bucket of rainwater at night, whispering the names on every door.${S.deep >= 3 ? ' The deep room is warm from all of them breathing. It almost feels like home.' : ''}`, {});
+      }
+    } catch (e) { }
+    return r;
+  };
+
+  setTimeout(() => { const B = globalThis.ShelterBot; if (!B || !B.choose) return; const ch0 = B.choose; B.choose = (S, c) => {
+    if (c && c.key === 'deepdig') { if (c.choices[0][0] !== '~' && S.res.scrap >= 60) return 0; if (c.choices[1] && c.choices[1][0] !== '~' && S.res.scrap >= 40) return 1; return 2; }
     return ch0(S, c);
   }; }, 0);
 })();
