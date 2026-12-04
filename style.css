@@ -540,3 +540,6 @@ button:focus{outline:none}
 .endtx{white-space:pre-line}
 
 .dmdn{font-style:normal;color:#ff6a5a;font-size:10px;font-weight:700}
+
+/* round 46: a foe that has finished falling stays on the ground (no replay on every redraw) */
+.qf.dead.done>.spr{animation:none!important;transform:rotate(-82deg) translate(30%,8%);opacity:.6;filter:grayscale(.7) brightness(.55)}

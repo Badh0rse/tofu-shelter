@@ -4722,9 +4722,9 @@ ${k >= 0 ? t.slice(k) : t}`; }
       const r = fin0(S);
       try {
         if (boss && S.bossFightLog && S.bossFightLog.length) {
-          let rounds = S.bossFightLog.map(l => { const seen = new Set(); const [h, ...rest] = l.split(': '); const s = rest.join(': ').split(/(?<=[.!])\s+/).filter(x => x && !seen.has(x) && seen.add(x)); return s.length ? `${h}: ${s.join(' ')}` : null; }).filter(Boolean);
+          let rounds = S.bossFightLog.map(l => { const seen = new Set(); const [h, ...rest] = l.split(': '); const s = rest.join(': ').split(/(?<=[a-z0-9)\]][.!])\s+/).filter(x => x && !seen.has(x) && seen.add(x)); return s.length ? `${h}: ${s.join(' ')}` : null; }).filter(Boolean);
           if (rounds.length > 18) rounds = [...rounds.slice(0, 14), '…', ...rounds.slice(-3)];
-          rounds.push(q.rep && q.rep.failed ? `The end: the Gate broke, and ${boss} walked in over the ones who held it.` : `The end: ${boss} went down at the Gate, and the rest of them broke and ran.`);
+          rounds.push(q.rep && q.rep.failed ? (S.bossFightLog.some(l => String(l).includes(`${boss} falls`)) ? `The end: ${boss} went down at the Gate, but the rest of them broke through over the ones who held it.` : `The end: the Gate broke, and ${boss} walked in over the ones who held it.`) : `The end: ${boss} went down at the Gate, and the rest of them broke and ran.`);
           S.bossFightLog = rounds;
         }
       } catch (e) { }
@@ -4760,7 +4760,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
       ['Sky strikes lived through', st.strikes || 0, S.strikePts || 0],
       ['The Thing in the Ash', S.lastOut ? { killed: 'killed', off: 'driven off', in: 'got in' }[S.lastOut] : S.stayed ? 'not yet' : 'never met', S.thingPts || 0],
       ['Stayed below', S.stayed ? 'yes' : 'no', S.stayed ? 500 : 0],
-      ['Left before the sky fell', S.leaveBonus ? `${S.leaveN} of you left before the sky fell` : '—', S.leaveBonus || 0],
+      [S.leaveK === 'shutdown' ? 'Went below on your own' : 'Left before the sky fell', S.leaveBonus ? (S.leaveK === 'shutdown' ? `${S.leaveN} of you, below without her (the weeks below told, not played)` : `${S.leaveN} of you left before the sky fell`) : '—', S.leaveBonus || 0],
       ['Foes beaten', foes, c.foesED * 3 + Math.max(0, foes - c.foesED) * 5],
       ['Boss nights held', `${tro} of 3${tro ? ` (${S.trophies.join(', ')})` : ''}`, tro * 2000],
       ['Boss nights lost', lostB, -lostB * 750],
@@ -5462,7 +5462,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const fn0 = E.finish;
   E.finish = (S, k) => {
     try {
-      if (k !== 'stay' && !S.stayed && S.day >= 360 && !S.leaveBonus) { const n = alive(S).length; if (n) { S.leaveN = n; S.leaveBonus = 3000 + 19 * (10 + 2 * n); S.score += S.leaveBonus; } }
+      if (k !== 'stay' && !S.stayed && S.day >= 360 && !S.leaveBonus) { const n = alive(S).length; if (n) { S.leaveN = n; S.leaveK = k; S.leaveBonus = 8500 + 19 * (10 + 2 * n); S.score += S.leaveBonus; } }
     } catch (e) { }
     return fn0(S, k);
   };
@@ -5506,7 +5506,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
         if (f) { const mx = Math.min(120, Math.max(100, Math.round(f.max || f.hp || 0))); f.max = mx; f.hp = S.lastPlan === 1 ? Math.round(mx * .7) : mx; f.boss = 1; f.attacks = Math.max(2, f.attacks || 1); }
         const fs = fighters(S);
         if (S.lastPlan === 2) { S.raidNow.ids = fs.slice(0, 4).map(o => o.id); S.reserve = 1; S.reserveIds = fs.slice(4, 8).map(o => o.id); S.reserveN = 4; }
-        else { S.raidNow.ids = fs.slice(0, S.lastPlan === 1 ? 6 : 8).map(o => o.id); S.reserveIds = fs.slice(S.lastPlan === 1 ? 6 : 8, (S.lastPlan === 1 ? 6 : 8) + 3).map(o => o.id); }
+        else { S.raidNow.ids = fs.slice(0, S.lastPlan === 1 ? 6 : 8).map(o => o.id); S.reserveIds = []; S.reserve = 0; }
         S.raidNow.kind = `${THING} is at the Gate. This is the last fight.`;
       }
       if (S.lastPend && !S.raidNow) lastCard(S);
@@ -5630,7 +5630,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
       try {
         if (p.reached != null) {
           v.text = String(v.text).replace(/\n\nThe scouts said about \d+\. \d+ came\./, '');
-          const line = `\n\nThe scouts said about ${p.est2 ?? '?'} would reach the Gate. ${p.came2} came${p.cut ? `, ${p.prep2 === 0 ? 'the pits took' : p.prep2 === 1 ? 'the guns turned back' : 'the plate kept out'} ${p.cut}` : ''}, and ${p.reached} reached it.`;
+          const line = `\n\nThe scouts said about ${Math.max(0, (p.est2 ?? 1) - 1)} would reach the Gate behind it. ${p.came2 - 1} came behind it${p.cut ? `, ${p.prep2 === 0 ? 'the pits took' : p.prep2 === 1 ? 'the guns turned back' : 'the plate kept out'} ${p.cut}` : ''}, and ${p.reached - 1} reached the Gate with it.`;
           if (p.prep2 < 3 && p.cut) v.text = v.text.replace(/([Aa]bout) \d+/, `$1 ${p.cut}`);
           v.text = /\n\nHow the night went/.test(v.text) ? v.text.replace(/\n\nHow the night went/, `${line}\n\nHow the night went`) : v.text + line;
         }
@@ -5654,7 +5654,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
         if (last && q && q.dyn && !q.lastStaged) {
           q.lastStaged = 1; q.m0 = (S.memorial || []).length;
           const res = (S.reserveIds || []).map(id => S.people.find(o => o.id === id)).filter(o => o && o.alive && !q.team.includes(o.id));
-          q.dyn.stages.push({ t: 'choice', last: 1, text: `The brood is dead in the road. Then the ground in front of the Gate opens like a mouth, and ${THING} comes up out of it, steaming in the rain. It is bigger than the Gate.`, opts: [
+          q.dyn.stages.push({ t: 'choice', last: 1, text: `The brood is dead in the road. Then the ground in front of the Gate opens like a mouth, and ${THING} comes up out of it, steaming in the rain. It is bigger than the Gate, with ${S.lastThing.hp} health.`, opts: [
             { l: res.length ? `Send ${list(res.map(o => o.name))} in from the deep door now` : 'Everyone still standing, together', ok: res.length ? `The deep door opened. ${list(res.map(o => o.name))} came up the stairs at a run.` : 'They closed ranks.', lastK: 'send' },
             { l: 'Pour fuel down the hole and light it (20 fuel; it comes up burning, about 25% less health)', cost: { fuel: 20 }, ok: 'The fuel went down the hole and the hole went up like a chimney. It came out of the fire screaming.', lastK: 'burn' },
             { l: 'Hold the deep door shut. If the line breaks, they are the last ones', ok: 'The deep door stayed shut. Everyone on the Gate knew who was behind it.', lastK: 'hold' }] });
@@ -5998,4 +5998,48 @@ ${k >= 0 ? t.slice(k) : t}`; }
   if (E.deepCanTry && E.DEEP) {
     E.deepCanTry = S => { const m = E.DEEP[S.deep || 0]; if (!m) return false; const pd = S.deepPaid || {}; return Object.entries(m.cost).some(([k, v]) => v - (pd[k] || 0) > 0 && (S.res[k] || 0) >= 2); };
   }
+})();
+
+// ---------- The testers' fourteenth-round ideas (2026-12-04, DB said "yes", invented for DB's review):
+// the boss starts the fight at the health the morning card promised (the Gate's traps work on the rest),
+// "Trouble in the night" always before the bodies, no repair card you can't pay for or don't need,
+// and the worst night counts the dead, not the ones who left.
+(function () {
+  const E = globalThis.ShelterEngine;
+
+  // ===== 1. the Gate's own traps and turrets work on the rest; the big one comes in at the promised health
+  if (E.defendRoom) {
+    const dr = E.defendRoom;
+    E.defendRoom = (S, r, foes) => {
+      const bs = (foes || []).filter(f => f.boss).map(f => [f, f.hp]);
+      const out = dr(S, r, foes);
+      try { bs.forEach(([f, hp]) => { f.hp = hp; }); if (Array.isArray(out)) bs.forEach(([f]) => { if (!out.includes(f)) out.unshift(f); }); } catch (e) { }
+      return out;
+    };
+  }
+
+  // ===== 2. the queue reads in order, and holds no repair card that isn't worth it
+  const tidy = S => {
+    try {
+      if (!S || !S.queue) return;
+      const ri = S.queue.findIndex(q => q.k === 'raid'), bi = S.queue.findIndex(q => q.k === 'body');
+      if (ri > bi && bi >= 0) { const [x] = S.queue.splice(ri, 1); S.queue.splice(bi, 0, x); }
+      const i = S.queue.findIndex(q => q.k === 'repairall');
+      if (i >= 0) {
+        const br = S.rooms.filter(x => x.broken), tot = br.reduce((a, x) => a + E.repairCost(x), 0);
+        if (!br.length || (tot < 5 && (S.res.scrap || 0) < tot)) S.queue.splice(i, 1);
+      }
+    } catch (e) { }
+  };
+  const ed = E.endDay; E.endDay = S => { const r = ed(S); tidy(S); return r; };
+  const dc = E.decide; E.decide = (S, i) => { const r = dc(S, i); tidy(S); return r; };
+
+  // ===== 3. the worst night counts the dead, not the ones who walked away
+  const cl = E.causeLine;
+  if (cl) E.causeLine = S => {
+    const mem = S.memorial; if (!mem) return cl(S);
+    const gone = /left for|walked out|sent away|exile|went with|left in the night|thrown out|took the road/i;
+    const keep = mem.filter(m => !gone.test(String(m.why || '')));
+    S.memorial = keep; try { return cl(S); } finally { S.memorial = mem; }
+  };
 })();
