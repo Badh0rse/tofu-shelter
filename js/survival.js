@@ -4760,7 +4760,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
       ['Sky strikes lived through', st.strikes || 0, S.strikePts || 0],
       ['The Thing in the Ash', S.lastOut ? { killed: 'killed', off: 'driven off', in: 'got in' }[S.lastOut] : S.stayed ? 'not yet' : 'never met', S.thingPts || 0],
       ['Stayed below', S.stayed ? 'yes' : 'no', S.stayed ? 500 : 0],
-      ['Left before the sky fell', S.leaveBonus ? `${S.leaveN} of you, the 19 days below counted for the road` : '—', S.leaveBonus || 0],
+      ['Left before the sky fell', S.leaveBonus ? `${S.leaveN} of you left before the sky fell` : '—', S.leaveBonus || 0],
       ['Foes beaten', foes, c.foesED * 3 + Math.max(0, foes - c.foesED) * 5],
       ['Boss nights held', `${tro} of 3${tro ? ` (${S.trophies.join(', ')})` : ''}`, tro * 2000],
       ['Boss nights lost', lostB, -lostB * 750],
@@ -4905,7 +4905,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     E.Q.finish = S => {
       const q = S.quest, boss = q && q.defend && S.bossAfterPending ? NAMES[S.bossAfterPending.key] : null, dmg = {};
       const bd = {}, bname = boss && E.bossName ? E.bossName(S, S.bossAfterPending.key) : boss;
-      if (boss) (q.log || []).forEach(l => { const m = /^(?:COSMIC CRIT! )?([A-Z][a-z]+) (?:shoots|hits|stabs|strikes|slashes) (.+?) for (\d+)/.exec(String(l.t || '')); if (m) { dmg[m[1]] = (dmg[m[1]] || 0) + +m[3]; if (m[2] === bname) bd[m[1]] = (bd[m[1]] || 0) + +m[3]; } });
+      if (boss) (q.log || []).forEach(l => { const m = /^(?:COSMIC CRIT! )?([A-Z][a-z]+) (?:shoots|hits|stabs|strikes|slashes) (.+?) for (\d+)/.exec(String(l.t || '')); if (m && S.people.some(o => o.name === m[1])) { dmg[m[1]] = (dmg[m[1]] || 0) + +m[3]; if (m[2] === bname) bd[m[1]] = (bd[m[1]] || 0) + +m[3]; } });
       const m0 = (S.memorial || []).length;
       const r = fin0(S);
       try {
@@ -5388,7 +5388,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     const kv = EV.skyfall.view;
     EV.skyfall.view = (S, p) => {
       const v = kv(S, p);
-      if (S.deep) { const r0 = p.risk || 40, r = Math.max(5, r0 - 10 * S.deep); p.risk = r; v.text = String(v.text).replace(`${r0}% gamble`, `${r}% gamble`) + `\n(The deep shelter takes ${10 * S.deep} off the risk.)`; }
+      if (S.deep) { const r0 = p.risk || 40, r = Math.max(5, r0 - 10 * S.deep); p.risk = r; v.text = String(v.text).replace(`${r0}% gamble`, `${r}% gamble`) + `\n(That already counts the deep shelter: without it, the gamble would be ${r0}%.)`; }
       return v;
     };
   }
@@ -5462,7 +5462,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const fn0 = E.finish;
   E.finish = (S, k) => {
     try {
-      if (k !== 'stay' && !S.stayed && S.day >= 360 && !S.leaveBonus) { const n = alive(S).length; if (n) { S.leaveN = n; S.leaveBonus = 4000 + 19 * (10 + 2 * n); S.score += S.leaveBonus; } }
+      if (k !== 'stay' && !S.stayed && S.day >= 360 && !S.leaveBonus) { const n = alive(S).length; if (n) { S.leaveN = n; S.leaveBonus = 3000 + 19 * (10 + 2 * n); S.score += S.leaveBonus; } }
     } catch (e) { }
     return fn0(S, k);
   };
@@ -5614,7 +5614,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     const b = S.boss, foes = S.raidNow.foes || [], boss = foes.find(f => f.boss), k = b.prep ?? 3;
     b.came = foes.length;
     if (boss && (boss.ar || 0) > 2) { boss.ar = 2; boss.joints = 1; }
-    if (boss) { boss.dmgB = 2; boss.attacks = Math.max(2, boss.attacks || 1); }
+    if (boss) { const nm = S.diff === 'nightmare'; boss.dmgB = nm ? 2 : 3; boss.attacks = Math.max(nm ? 2 : 3, boss.attacks || 1); }
     if (CUT[k]) { const cut = Math.round((foes.length - 1) * CUT[k]); const gone = foes.filter(f => !f.boss).sort((a, z) => (a.hp || 0) - (z.hp || 0)).slice(0, cut); S.raidNow.foes = foes.filter(f => !gone.includes(f)); b.cut = gone.length; }
     if (k === 1) S.raidNow.foes.forEach(f => { if (!f.boss) f.hp = Math.max(1, (f.hp || 1) - 2); });
     if (k === 2 && boss) boss.hp = Math.round(boss.hp * .9);
@@ -5672,7 +5672,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
       try {
         if (o && o.lastK === 'send') { const add = (S.reserveIds || []).map(id => S.people.find(x => x.id === id)).filter(x => x && x.alive && !q.team.includes(x.id)); add.forEach(x => q.team.push(x.id)); S.reserveIds = null; S.reserve = 0; q.reserveIn = 1; }
         if (o && o.lastK === 'burn' && S.lastThing && r !== false) S.lastThing.hp = Math.round(S.lastThing.hp * .75);
-        if (o && o.lastK && r !== false) { q.log.push({ t: o.ok, k: 'pick' }); S.lastChoice = o.lastK; }
+        if (o && o.lastK && r !== false) { q.log.push({ t: `${o.ok} ${THING} came up with ${S.lastThing ? `${Math.max(0, S.lastThing.hp)} of ${S.lastThing.max} health` : 'everything it had'}.`, k: 'pick' }); S.lastChoice = o.lastK; }
       } catch (e) { }
       return r;
     };
@@ -5756,7 +5756,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
         if (f) {
           f.pool = Math.max(f.pool || 4, 12); f.s = 'Huge'; f.attacks = Math.max(4, f.attacks || 1); f.boss = 1; f.dmgB = 4; const crew = ((S.raidNow.ids || []).length + (S.reserveIds || []).length), mx = Math.max(Math.round((f.max || f.hp || 120) * 1.5), 40 * crew); f.hp = Math.round(mx * Math.min(1, (f.hp || 1) / (f.max || f.hp || 1))); f.max = mx;
           S.lastThing = f;
-          const rest = S.raidNow.foes.filter(x => x !== f);
+          const rest = S.raidNow.foes.filter(x => x !== f).sort((a, z) => (a.hp || 0) - (z.hp || 0)).slice(0, 5);
           S.raidNow.foes = rest.length ? rest : E.pickFoes(['infected'], 6, 6, 4);
           S.raidNow.kind = `Something is coming up out of the ash at the Gate, and its brood is coming first. This is the last fight.`;
         }
@@ -5920,4 +5920,82 @@ ${k >= 0 ? t.slice(k) : t}`; }
     if (c && c.key === 'deepdig') { if (c.choices[0][0] !== '~' && S.res.scrap >= 60) return 0; if (c.choices[1] && c.choices[1][0] !== '~' && S.res.scrap >= 40) return 1; return 2; }
     return ch0(S, c);
   }; }, 0);
+})();
+
+// ---------- The testers' thirteenth-round ideas (2026-12-04, DB said "yes", invented for DB's review):
+// boss mornings that start exactly where they promise, a true count in the road, the killing blow on every
+// boss card, "Trouble in the night" before the bodies, one of each card a day, tiny repairs done quietly,
+// and a deep shelter that can be chipped at until the end.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS;
+  const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  // ===== 1. the boss morning: the % on the button is the % in the fight, and the road count is the real one
+  if (EV.bossstand) {
+    const sv = EV.bossstand.view, sp = EV.bossstand.pick;
+    EV.bossstand.view = (S, p) => {
+      const v = sv(S, p);
+      try {
+        const b = S.boss || {}, came = b.came, cut = b.cut || 0;
+        if (came) v.text = String(v.text).replace(/with \d+ behind it\./, `with ${came - 1} behind it.${cut ? ` ${cut === 1 ? "One of them never reaches" : `${cut} of them never reach`} the Gate: ${b.prep === 0 ? 'the pits are already full' : b.prep === 1 ? 'the guns turned them back last night' : 'the steel keeps them outside'}.` : ''}`);
+        v.choices = v.choices.map(c => c.replace(/starts at about 60% health\)/, 'starts the fight at 60% health)').replace(/the big one starts at about 75% health/, 'the big one starts at 75% health'));
+        p.labels = v.choices.slice();
+      } catch (e) { }
+      return v;
+    };
+    EV.bossstand.pick = (S, p, i) => {
+      const r = sp(S, p, i);
+      try {
+        const l = String((p.labels || [])[i] || ''), b = (S.raidNow && S.raidNow.foes || []).find(f => f.boss);
+        const t = /^~?Fall back/.test(l) ? .6 : /^~?One volley/.test(l) ? .75 : null;
+        if (b && t) b.hp = Math.min(b.hp, Math.round((b.max || b.hp) * t)), b.hp = Math.max(b.hp, Math.round((b.max || b.hp) * t) - 2);
+      } catch (e) { }
+      return r;
+    };
+  }
+
+  // ===== 2. the killing blow on every boss card
+  if (EV.bossafter) {
+    const av = EV.bossafter.view;
+    EV.bossafter.view = (S, p) => {
+      const v = av(S, p);
+      try {
+        const n = E.bossName ? E.bossName(S, p.key) : null;
+        if (n && !/The killing blow:/.test(v.text)) {
+          const m = new RegExp(`(?:COSMIC CRIT! )?([A-Z][a-z]+) (?:hits|shoots|stabs|slashes|strikes|punches) ${esc(n)} for \\d+\\.(?: \\([^)]*\\))? ${esc(n)} falls`).exec(v.text);
+          if (m) v.text = v.text.replace(/(\nThe end:[^\n]*)/, `$1\nThe killing blow: ${m[1]}.`);
+        }
+      } catch (e) { }
+      return v;
+    };
+  }
+
+  // ===== 3. the morning queue: one of each, trouble before the bodies, tiny repairs done quietly
+  const ed = E.endDay;
+  E.endDay = S => {
+    const r = ed(S);
+    try {
+      // one "last night" and one mast light
+      S.seenT = S.seenT || {};
+      S.queue = S.queue.filter(q => {
+        const t = q.k === 'lastnight2' ? 'The last night' : q.k === 'note' && q.p && /^(The light on the mast|The last night)$/.test(q.p.title || '') ? q.p.title : null;
+        if (!t) return true; if (S.seenT[t]) return false; S.seenT[t] = 1; return true;
+      });
+      // "Trouble in the night" before the bodies
+      const ri = S.queue.findIndex(q => q.k === 'raid'), bi = S.queue.findIndex(q => q.k === 'body');
+      if (ri > bi && bi >= 0) { const [x] = S.queue.splice(ri, 1); S.queue.splice(bi, 0, x); }
+      // tiny repairs: whoever is on shift fixes them
+      const i = S.queue.findIndex(q => q.k === 'repairall');
+      if (i >= 0) {
+        const br = S.rooms.filter(x => x.broken), tot = br.reduce((a, x) => a + E.repairCost(x), 0);
+        if (br.length && tot < 5 && S.res.scrap >= tot + 5) { br.forEach(x => E.repair(S, x)); S.queue.splice(i, 1); E.log(S, `The night shift patched up ${br.length === 1 ? `the ${(globalThis.SHELTER_DATA.ROOMS[br[0].type] || {}).name || br[0].type}` : `${br.length} rooms`} with ${tot} scrap from the bin.`, 'good'); }
+      }
+    } catch (e) { }
+    return r;
+  };
+
+  // ===== 4. the deep shelter can be chipped at with whatever is in the stores
+  if (E.deepCanTry && E.DEEP) {
+    E.deepCanTry = S => { const m = E.DEEP[S.deep || 0]; if (!m) return false; const pd = S.deepPaid || {}; return Object.entries(m.cost).some(([k, v]) => v - (pd[k] || 0) > 0 && (S.res[k] || 0) >= 2); };
+  }
 })();
