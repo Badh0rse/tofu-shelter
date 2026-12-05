@@ -2467,7 +2467,7 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
       p.ids = cand.map(o => o.id);
       return { title: 'The Gate was thin', text: `Something got past the Gate last night. ${ws.length ? `${ws.map(o => o.name).join(' and ')} ${ws.length > 1 ? 'were' : 'was'} on it` : 'Nobody was on it'}. A shelter of ${E.humans(S).filter(o => o.alive).length} needs at least ${want(S)} on the Gate, or whatever comes walks into the rooms.`, art: {}, choices: cand.length ? [`Move ${cand.map(o => o.name).join(' and ')} to the Gate`, 'Leave it'] : ['Understood'] };
     },
-    pick: (S, p, i) => { if (i !== 0 || !p.ids) return; const g = gate(S); p.ids.forEach(id => { const o = S.people.find(x => x.id === id); if (o && g) E.assign(S, o, g); }); E.log(S, 'More people on the Gate tonight.', ''); },
+    pick: (S, p, i) => { if (i !== 0 || !p.ids) return; const g = gate(S); let n = 0; p.ids.forEach(id => { const o = S.people.find(x => x.id === id); if (o && g && E.assign(S, o, g)) n++; }); if (n) E.log(S, 'More people on the Gate tonight.', ''); },
   };
 
   // --- late raids: after Day 140, less often but bigger
@@ -4776,7 +4776,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     rows.push(['Quests and runs', `${qn} quest${qn === 1 ? '' : 's'} finished`, qs]);
     rows.push(['Rescues and good calls on cards', `${st.rescued || 0} rescued`, cs]);
     rows.push(['Story and everything else', 'the rest', lump - qs - cs]);
-    rows.push(['Alive at the end', S.ending && S.ending.t === 'The Correction' ? '0 (all of them came apart with it)' : `${alive(S).length}${S.aliveBonus ? ' × 150' : ''}`, S.aliveBonus || 0]); for (let ri = rows.length - 1; ri >= 0; ri--) if ((rows[ri][1] === '—' || rows[ri][1] === 0 || rows[ri][1] === 'never met' || rows[ri][1] === 'no') && !rows[ri][2] && rows[ri][0] !== 'Alive at the end') rows.splice(ri, 1);
+    rows.push(['Alive at the end', S.ending && S.ending.t === 'The Correction' ? '0 (all of them came apart with it)' : `${alive(S).length}${S.aliveBonus ? ' × 400' : ''}`, S.aliveBonus || 0]); for (let ri = rows.length - 1; ri >= 0; ri--) if ((rows[ri][1] === '—' || rows[ri][1] === 0 || rows[ri][1] === 'never met' || rows[ri][1] === 'no') && !rows[ri][2] && rows[ri][0] !== 'Alive at the end') rows.splice(ri, 1);
     S.scoreSheet = Object.fromEntries(rows.map(x => [x[0], x[2]]));
     let b = {}; try { b = JSON.parse(localStorage.getItem('tofu.shelter.best') || '{}'); } catch (e) { }
     let line;
@@ -5327,7 +5327,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     };
   }
   const OUT = {
-    killed: { pts: 3000, t: `It died on the Gate. When it finally stopped moving, it took six of them to be sure. Nobody cheered. They just sat down where they were.`, end: 'and the thing that lived in the ash is dead at your Gate. Its bones are the first thing anyone has built with up there.' },
+    killed: { pts: 5000, t: `It died on the Gate. When it finally stopped moving, it took six of them to be sure. Nobody cheered. They just sat down where they were.`, end: 'and the thing that lived in the ash is dead at your Gate. Its bones are the first thing anyone has built with up there.' },
     off: { pts: 1000, t: `It broke through, and then it broke. Burned and bleeding, it dragged itself back into the ash before dawn, and did not come back.`, end: 'and the thing in the ash is still out there, slower now. Some nights you hear it digging, far off, somewhere else.' },
     in: { pts: -500, t: `It came through. What was left of the night happened in the dark, room by room. In the morning the lowest level was bricked up, with it inside.`, end: 'and the thing in the ash is in the lowest rooms, behind the bricks. Some nights you hear it under the floor.' },
   };
@@ -6294,7 +6294,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
       const on = ws.length;
       return { title: 'The Gate is thin', text: `${on === 0 ? 'Nobody is' : on === 1 ? 'One person is' : `${on} people are`} on the Gate tonight, with ${n} of you behind it. A shelter this size wants at least ${w} there.\n\nThe nights it fell, it was this thin. Whatever gets past it goes room to room.`, art: {}, choices: cand.length ? [`Put ${list(cand.map(o => o.name))} on the Gate`, 'Leave it'] : ['Understood'] };
     },
-    pick: (S, p, i) => { if (i !== 0 || !p.ids || !p.ids.length) return; const g = S.rooms.find(x => x.type === 'gate'); p.ids.forEach(id => { const o = S.people.find(x => x.id === id); if (o && g) E.assign(S, o, g); }); E.log(S, 'More people on the Gate tonight.', ''); },
+    pick: (S, p, i) => { if (i !== 0 || !p.ids || !p.ids.length) return; const g = S.rooms.find(x => x.type === 'gate'); let n = 0; p.ids.forEach(id => { const o = S.people.find(x => x.id === id); if (o && g && E.assign(S, o, g)) n++; }); if (n) E.log(S, 'More people on the Gate tonight.', ''); },
   };
   const ed = E.endDay;
   E.endDay = S => {
@@ -6417,7 +6417,96 @@ ${k >= 0 ? t.slice(k) : t}`; }
   // ===== 4. everyone still breathing at the end counts
   const fn = E.finish;
   E.finish = (S, k) => {
-    try { if (k !== 'atone' && !S.aliveBonus) { const n = E.humans(S).filter(o => o.alive).length; if (n) { S.aliveBonus = n * 150; S.score += S.aliveBonus; } } } catch (e) { }
+    try { if (k !== 'atone' && !S.aliveBonus) { const n = E.humans(S).filter(o => o.alive).length; if (n) { S.aliveBonus = n * 400; S.score += S.aliveBonus; } } } catch (e) { }
     return fn(S, k);
+  };
+})();
+
+// ---------- The testers' nineteenth-round ideas and the critics' second look (2026-12-05, DB said "yes"):
+// erasing everyone scores near a wipe, a Gate that falls and kills gets its worst-night card, every room fight
+// leaves somebody breathing, two people starving get an ending instead of a month of silence, cleaner text.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, Q = E.Q;
+
+  // ===== 1. The Correction: everyone you saved, gone; it scores like it
+  const fn = E.finish;
+  E.finish = (S, k) => {
+    try { if (k === 'atone' && !S.erasedPen) { const n = E.humans(S).filter(o => o.alive).length; S.erasedPen = n * 250; S.score = Math.max(0, S.score - S.erasedPen); } } catch (e) { }
+    return fn(S, k);
+  };
+
+  // ===== 2. the worst night counts the Gate's dead too
+  if (Q && Q.startRaid && Q.finish) {
+    const sr = Q.startRaid; Q.startRaid = S => { S._raidM0 = (S.memorial || []).length; try { const g = S.rooms.find(x => x.type === 'gate'); S._raidGate = g ? E.workers(S, g).map(o => `${o.name} ${o.last}`) : []; } catch (e) { S._raidGate = []; } return sr(S); };
+    const fin = Q.finish;
+    Q.finish = S => {
+      const q = S.quest, raid = q && q.defend, boss = raid && q.fight && (q.fight.foes || []).some(f => f.boss), m0 = S._raidM0 ?? (S.memorial || []).length;
+      const r = fin(S);
+      try {
+        if (raid && !boss) {
+          const fresh = (S.memorial || []).slice(m0).filter(m => !m.dog && m.day >= S.day - 1);
+          const dead = [...new Set(fresh.map(m => m.name.split(' ')[0]))];
+          if (dead.length >= 3 && !S.queue.some(x => x.k === 'lastnight')) {
+            const ri = S.queue.findIndex(x => x.k === 'raid');
+            S.queue.splice(ri >= 0 ? ri + 1 : 0, 0, { k: 'lastnight', p: { names: dead, cleaned: 1 } });
+          }
+          // the trouble card says where they fell
+          const rc = S.queue.find(x => x.k === 'raid' && x.p && !x.p.split);
+          const atGate = fresh.filter(m => (S._raidGate || []).includes(m.name)).length;
+          if (rc && atGate) { rc.p.split = 1; rc.p.gateDead = atGate; }
+        }
+      } catch (e) { }
+      S._raidM0 = null; S._raidGate = null;
+      return r;
+    };
+  }
+  if (EV.raid) {
+    const rv = EV.raid.view;
+    EV.raid.view = (S, p) => { const v = rv(S, p); try { if (p.gateDead) v.text = String(v.text).replace(/(\d+) came\./, `$1 came. ${p.gateDead} fell on the Gate first.`); } catch (e) { } return v; };
+  }
+
+  // ===== 3. a room fight never ends with nobody breathing
+  const fi = E.fight;
+  E.fight = (S, party, foes, o = {}) => {
+    const team0 = (party || []).filter(p => p.alive && p.hp > 0);
+    const f = fi(S, party, foes, o);
+    try {
+      if (o.inside && team0.length >= 2 && team0.every(p => !p.alive) && (f.dead || []).length) {
+        const n = f.dead[f.dead.length - 1], p = team0.find(x => x.name === n);
+        if (p && p.diedDay === S.day) {
+          p.alive = true; p.hp = 1; delete p.diedDay; delete p.why;
+          const mi = S.memorial.map(m => m.name).lastIndexOf(`${p.name} ${p.last}`); if (mi >= 0 && S.memorial[mi].day === S.day) S.memorial.splice(mi, 1);
+          S.queue.forEach(q => { if (q.k === 'body' && q.p && q.p.ids) q.p.ids = q.p.ids.filter(id => id !== p.id); });
+          S.queue = S.queue.filter(q => q.k !== 'body' || (q.p && q.p.ids && q.p.ids.length));
+          f.dead = f.dead.filter(x => x !== n); f.hurt = (f.hurt || []).concat(n);
+          f.lines.push({ t: `${p.name} was left for dead under the others, and was still breathing in the morning.`, k: 'good' });
+        }
+      }
+    } catch (e) { }
+    return f;
+  };
+
+  // ===== 4. two people and an empty storeroom: an ending, not a month of silence
+  EV.lastchoice = {
+    view: S => { const a = E.humans(S).filter(o => o.alive); return { title: 'The last of the stores', text: `${a.map(o => o.name).join(' and ')} ${a.length > 1 ? 'have' : 'has'} eaten the last of it. The shelter hums around ${a.length > 1 ? 'them' : 'them'}, too big now, every bunk empty.\n\nThere is still a choice left, and it is theirs.`, art: {}, choices: ['Hold on. Someone might still come', 'Climb out together and walk toward the coast'] }; },
+    pick: (S, p, i) => { if (i !== 1) { S.lastChoiceAsk = S.day + 10; return; } E.humans(S).filter(o => o.alive).forEach(o => E.kill(S, o, 'Climbed out with the last of them and walked toward the coast. The rain took the footprints.')); },
+  };
+  const ed = E.endDay;
+  E.endDay = S => {
+    const r = ed(S);
+    try {
+      const a = E.humans(S).filter(o => o.alive);
+      S.starveN = (S.res.food || 0) < 1 ? (S.starveN || 0) + 1 : 0;
+      if (!S.over && a.length && a.length <= 2 && S.starveN >= 3 && S.day >= (S.lastChoiceAsk || 0) && !S.queue.some(q => q.k === 'lastchoice')) { S.lastChoiceAsk = S.day + 10; S.queue.push({ k: 'lastchoice', p: {} }); }
+    } catch (e) { }
+    return r;
+  };
+
+  // ===== 5. "the Rain Filter and the Rain Filter"
+  const cur = E.current;
+  E.current = S => {
+    const v = cur(S);
+    try { if (v && v.text) v.text = String(v.text).replace(/the ([A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)*) and the \1\b/g, 'both $1s').replace(/the ([A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)*), the \1\b/g, 'the $1s'); } catch (e) { }
+    return v;
   };
 })();

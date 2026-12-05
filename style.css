@@ -565,3 +565,13 @@ em.gt.tn{background:#6e1f19;color:#fff;animation:gtpulse 1.6s ease-in-out infini
 @keyframes gtpulse{50%{filter:brightness(1.35)}}
 .fu.side-r img{filter:saturate(.66) sepia(.22) brightness(.93) contrast(1.06) drop-shadow(1.5px 0 0 #000) drop-shadow(-1.5px 0 0 #000) drop-shadow(0 1.5px 0 #000) drop-shadow(0 -1.5px 0 #000)}
 .rmap .rleg{max-width:78%;flex-wrap:nowrap;white-space:nowrap}
+
+/* round 51: grimy monsters, legend under the map */
+.qf:not(.dead)>.spr{filter:grayscale(.55) sepia(.32) hue-rotate(38deg) saturate(.85) brightness(.9) contrast(1.08) drop-shadow(1.5px 0 0 #000) drop-shadow(-1.5px 0 0 #000) drop-shadow(0 1.5px 0 #000) drop-shadow(0 -1.5px 0 #000) drop-shadow(0 6px 5px #000c)}
+.qf:not(.dead):hover>.spr{filter:grayscale(.45) sepia(.25) hue-rotate(38deg) drop-shadow(0 0 7px #ff8a6a) drop-shadow(0 6px 5px #000b)}
+.fu.side-r img{filter:grayscale(.55) sepia(.32) hue-rotate(38deg) saturate(.85) brightness(.9) contrast(1.08) drop-shadow(1.5px 0 0 #000) drop-shadow(-1.5px 0 0 #000) drop-shadow(0 1.5px 0 #000) drop-shadow(0 -1.5px 0 #000)}
+.rmap .rleg.rleg2{position:static;max-width:none;border:0;border-top:1px solid #5d6f74;border-radius:0;padding:5px 8px;font-size:12.5px;gap:10px;background:#0b0a09}
+.rmap .rleg.rleg2 i{width:11px;height:11px}
+.rmap .rring{fill:none;stroke:#e8a33c66;stroke-dasharray:4 4}
+.rmap .rringt{font:700 8px system-ui;fill:#e8a33caa;text-anchor:middle;paint-order:stroke;stroke:#000;stroke-width:2}
+.rmap .rpin.hov circle:not(.halo){stroke:#fff;stroke-width:3}
