@@ -4627,7 +4627,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
       const known = rows.reduce((a, x) => a + x[2], 0);
       rows.push(['Rescues, levels, trips and choices', `${st.rescued || 0} rescued`, Math.max(0, S.score - known)]);
       rows.push(['Alive at the end', alive(S).length, 0]);
-    for (let ri = rows.length - 1; ri >= 0; ri--) if ((rows[ri][1] === '—' || rows[ri][1] === 0) && !rows[ri][2] && rows[ri][0] !== 'Alive at the end') rows.splice(ri, 1);
+    for (let ri = rows.length - 1; ri >= 0; ri--) if ((rows[ri][1] === '—' || rows[ri][1] === 0 || rows[ri][1] === 'never met' || rows[ri][1] === 'no') && !rows[ri][2] && rows[ri][0] !== 'Alive at the end') rows.splice(ri, 1);
       S.scoreSheet = Object.fromEntries(rows.map(x => [x[0], x[2]]));
       let b = {}; try { b = JSON.parse(localStorage.getItem('tofu.shelter.best') || '{}'); } catch (e) { }
       let line;
@@ -4776,7 +4776,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     rows.push(['Quests and runs', `${qn} quest${qn === 1 ? '' : 's'} finished`, qs]);
     rows.push(['Rescues and good calls on cards', `${st.rescued || 0} rescued`, cs]);
     rows.push(['Story and everything else', 'the rest', lump - qs - cs]);
-    rows.push(['Alive at the end', alive(S).length, 0]); for (let ri = rows.length - 1; ri >= 0; ri--) if ((rows[ri][1] === '—' || rows[ri][1] === 0) && !rows[ri][2] && rows[ri][0] !== 'Alive at the end') rows.splice(ri, 1);
+    rows.push(['Alive at the end', S.ending && S.ending.t === 'The Correction' ? '0 (all of them came apart with it)' : alive(S).length, 0]); for (let ri = rows.length - 1; ri >= 0; ri--) if ((rows[ri][1] === '—' || rows[ri][1] === 0 || rows[ri][1] === 'never met' || rows[ri][1] === 'no') && !rows[ri][2] && rows[ri][0] !== 'Alive at the end') rows.splice(ri, 1);
     S.scoreSheet = Object.fromEntries(rows.map(x => [x[0], x[2]]));
     let b = {}; try { b = JSON.parse(localStorage.getItem('tofu.shelter.best') || '{}'); } catch (e) { }
     let line;
@@ -5463,7 +5463,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const fn0 = E.finish;
   E.finish = (S, k) => {
     try {
-      if (k !== 'stay' && !S.stayed && S.day >= 360 && !S.leaveBonus) { const n = alive(S).length; if (n) { S.leaveN = n; S.leaveK = k; S.leaveBonus = 8500 + 19 * (10 + 2 * n); S.score += S.leaveBonus; } }
+      if (k !== 'stay' && k !== 'atone' && !S.stayed && S.day >= 360 && !S.leaveBonus) { const n = alive(S).length; if (n) { S.leaveN = n; S.leaveK = k; S.leaveBonus = 8500 + 19 * (10 + 2 * n); S.score += S.leaveBonus; } }
     } catch (e) { }
     return fn0(S, k);
   };
@@ -6226,4 +6226,111 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const E = globalThis.ShelterEngine;
   const dc = E.decide;
   E.decide = (S, i) => { if (!S.queue || !S.queue.length) return; return dc(S, i); };
+})();
+
+// ---------- The testers' seventeenth-round ideas (2026-12-05, DB said "yes", invented for DB's review):
+// "The worst night" after the fight that caused it and only with that night's dead, a Thing fight that says
+// how strong it came up and how the saved fell later, a thin-Gate card with a button, one death per raider.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, Q = E.Q;
+  const list = a => a.length <= 1 ? (a[0] || '') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`;
+
+  // ===== 1. the cards in order, and the worst night only names the ones who died in it
+  const cur = E.current;
+  E.current = S => {
+    try {
+      const ri = S.queue.findIndex(q => q.k === 'raid'), wi = S.queue.findIndex(q => q.k === 'lastnight');
+      if (ri > wi && wi >= 0) { const [x] = S.queue.splice(ri, 1); S.queue.splice(wi, 0, x); }
+    } catch (e) { }
+    const v = cur(S);
+    try {
+      if (v && v.text) {
+        // the saved who fell later
+        const m = /The names: ([^\n]+)\./.exec(v.text);
+        if (m) m[1].split(/, | and /).forEach(n => { v.text = v.text.split(`keeps ${n} alive.`).join(`keeps ${n} alive, for a while.`); });
+      }
+    } catch (e) { }
+    return v;
+  };
+  if (EV.lastnight) {
+    const lv = EV.lastnight.view;
+    EV.lastnight.view = (S, p) => {
+      try {
+        if (!p.cleaned) {
+          p.cleaned = 1;
+          p.names = (p.names || []).filter(n => {
+            const o = S.people.find(x => x.name === n); if (o && o.alive) return false;
+            const mm = (S.memorial || []).filter(x => String(x.name || '').split(' ')[0] === n).pop();
+            return !mm || !/did not come back|on a run|on the road|out there|scaveng|left for|walked out|took the road|mercy/i.test(mm.why || '');
+          });
+        }
+      } catch (e) { }
+      if ((p.names || []).length < 2) return { title: 'A hard night', text: `${list(p.names || []) || 'Nobody'} did not see the morning. The rest of them sat together until it was light.`, art: {}, choices: ['Understood'] };
+      return lv(S, p);
+    };
+  }
+
+  // ===== 2. the Thing: "before the first round" when it comes up
+  if (Q && Q.choose) {
+    const qc = Q.choose;
+    Q.choose = (S, i) => {
+      const had = S.lastChoice;
+      const r = qc(S, i);
+      try {
+        const q = S.quest, T = S.lastThing;
+        if (q && T && S.lastChoice && !had) { q.bhp = q.bhp || []; if (!q.bhp.some(x => x.pre)) q.bhp.unshift({ i: q.log.length, n: T.n, hp: Math.max(0, T.hp), max: T.max || T.hp, pre: 1 }); }
+      } catch (e) { }
+      return r;
+    };
+  }
+
+  // ===== 3. "The Gate is thin" comes with a button
+  const want = S => { const n = E.humans(S).filter(o => o.alive && !o.away).length; return Math.max(2, Math.ceil(n * .15)); };
+  EV.gatethin2 = {
+    view: (S, p) => {
+      const g = S.rooms.find(x => x.type === 'gate'), ws = g ? E.workers(S, g) : [], n = E.humans(S).filter(o => o.alive && !o.away).length, w = Math.min(want(S), g ? E.capOf(g) : 2);
+      const cand = E.home(S).filter(o => !o.sealed && !o.away && !o.runner && o.room !== (g && g.id)).sort((a, b) => (b.skills.ranged + b.skills.melee) - (a.skills.ranged + a.skills.melee)).slice(0, Math.max(0, w - ws.length));
+      p.ids = cand.map(o => o.id);
+      const on = ws.length;
+      return { title: 'The Gate is thin', text: `${on === 0 ? 'Nobody is' : on === 1 ? 'One person is' : `${on} people are`} on the Gate tonight, with ${n} of you behind it. A shelter this size wants at least ${w} there.\n\nThe nights it fell, it was this thin. Whatever gets past it goes room to room.`, art: {}, choices: cand.length ? [`Put ${list(cand.map(o => o.name))} on the Gate`, 'Leave it'] : ['Understood'] };
+    },
+    pick: (S, p, i) => { if (i !== 0 || !p.ids || !p.ids.length) return; const g = S.rooms.find(x => x.type === 'gate'); p.ids.forEach(id => { const o = S.people.find(x => x.id === id); if (o && g) E.assign(S, o, g); }); E.log(S, 'More people on the Gate tonight.', ''); },
+  };
+  const ed = E.endDay;
+  E.endDay = S => {
+    const r = ed(S);
+    try { S.queue.forEach(q => { if (q.k === 'note' && q.p && q.p.title === 'The Gate is thin') { q.k = 'gatethin2'; q.p = {}; } }); } catch (e) { }
+    return r;
+  };
+
+  // ===== 4. one raider, at most one death in the rooms
+  const fi = E.fight;
+  E.fight = (S, party, foes, o = {}) => {
+    if (o.inside && S._ikDay !== S.day) { S._ikDay = S.day; S._ik = 0; S._icap = Math.max(1, Math.ceil((foes || []).length * .75)); }
+    return fi(S, party, foes, o);
+  };
+
+  // ===== 5. a "Boris is gone" line once
+  const lg = E.log;
+  E.log = (S, t, k) => { try { if (/ is gone\b/.test(t) && (S.log || []).slice(-6).some(x => (x.t || x) === t)) return; } catch (e) { } return lg(S, t, k); };
+})();
+
+// ---------- round 49b: the last fight reads in two stages, with the Thing's health where it comes up
+(function () {
+  const E = globalThis.ShelterEngine;
+  if (!E.roundLines) return;
+  const rl = E.roundLines;
+  E.roundLines = (S, q, boss) => {
+    const out = rl(S, q, boss);
+    try {
+      const bi = out.findIndex(l => /^Before the first round: The Thing in the Ash/.test(l)), ti = out.findIndex(l => /^Then: The Thing in the Ash is at the Gate/.test(l));
+      if (bi >= 0 && ti > bi) {
+        const [b] = out.splice(bi, 1);
+        for (let i = 0; i < ti - 1; i++) if (/^Round \d+:/.test(out[i])) out[i] = out[i].replace(/^Round (\d+):/, 'The brood, round $1:');
+        const t2 = out.findIndex(l => /^Then: The Thing in the Ash is at the Gate/.test(l));
+        out.splice(t2 + 1, 0, b.replace('Before the first round: The Thing in the Ash came at the Gate with', 'Before its first round: it had'));
+      }
+    } catch (e) { }
+    return out;
+  };
 })();
