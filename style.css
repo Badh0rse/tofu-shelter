@@ -543,3 +543,25 @@ button:focus{outline:none}
 
 /* round 46: a foe that has finished falling stays on the ground (no replay on every redraw) */
 .qf.dead.done>.spr{animation:none!important;transform:rotate(-82deg) translate(30%,8%);opacity:.6;filter:grayscale(.7) brightness(.55)}
+
+/* round 50: art and map critics */
+.qf:not(.dead)>.spr{filter:saturate(.66) sepia(.22) brightness(.93) contrast(1.06) drop-shadow(1.5px 0 0 #000) drop-shadow(-1.5px 0 0 #000) drop-shadow(0 1.5px 0 #000) drop-shadow(0 -1.5px 0 #000) drop-shadow(0 6px 5px #000c)}
+.qf:not(.dead):hover>.spr{filter:saturate(.75) sepia(.15) drop-shadow(0 0 7px #ff8a6a) drop-shadow(0 6px 5px #000b)}
+.qf.bk>.ftag{position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);white-space:nowrap;z-index:9}
+.rmap .rpin.nv circle{fill:#f3d27a;stroke:#fff;stroke-width:1.8}
+.rmap .rpin.st2 circle{fill:#d8b26a}
+.rmap .rpin.st1 circle{fill:#9c8457}
+.rmap .rpin.st0 circle{fill:#4d4a44}
+.rmap .rpin .halo{fill:none!important;stroke:#d4473a!important;stroke-width:2!important;stroke-dasharray:2 2}
+.rmap .rpin .x{stroke:#111;stroke-width:1.8}
+.rmap .rpin.on circle:not(.halo){fill:#fff;stroke:#ff9b45;stroke-width:2.4}
+.rmap .rleg{position:absolute;right:6px;top:6px;background:#0b0a09d9;border:1px solid #5d6f74;border-radius:5px;padding:3px 7px;font-size:11px;color:#e9dcc2;display:flex;gap:6px;align-items:center;flex-wrap:wrap;max-width:60%}
+.rmap .rleg i{display:inline-block;width:9px;height:9px;border-radius:50%;border:1px solid #000;margin-right:-2px}
+.rmap .rleg i.nv{background:#f3d27a;border-color:#fff}.rmap .rleg i.st2{background:#d8b26a}.rmap .rleg i.st1{background:#9c8457}.rmap .rleg i.st0{background:#4d4a44}.rmap .rleg i.hot{background:none;border:2px dashed #d4473a}
+.rmap small{position:static;display:block;padding:4px 8px;background:#0b0a09}
+em.gt{background:#2a3b2a;color:#d9f0c9;border:1px solid #000;font-style:normal}
+em.gt.thin{background:#5a4a1c;color:#ffe9a8}
+em.gt.tn{background:#6e1f19;color:#fff;animation:gtpulse 1.6s ease-in-out infinite}
+@keyframes gtpulse{50%{filter:brightness(1.35)}}
+.fu.side-r img{filter:saturate(.66) sepia(.22) brightness(.93) contrast(1.06) drop-shadow(1.5px 0 0 #000) drop-shadow(-1.5px 0 0 #000) drop-shadow(0 1.5px 0 #000) drop-shadow(0 -1.5px 0 #000)}
+.rmap .rleg{max-width:78%;flex-wrap:nowrap;white-space:nowrap}

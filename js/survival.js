@@ -4776,7 +4776,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     rows.push(['Quests and runs', `${qn} quest${qn === 1 ? '' : 's'} finished`, qs]);
     rows.push(['Rescues and good calls on cards', `${st.rescued || 0} rescued`, cs]);
     rows.push(['Story and everything else', 'the rest', lump - qs - cs]);
-    rows.push(['Alive at the end', S.ending && S.ending.t === 'The Correction' ? '0 (all of them came apart with it)' : alive(S).length, 0]); for (let ri = rows.length - 1; ri >= 0; ri--) if ((rows[ri][1] === '—' || rows[ri][1] === 0 || rows[ri][1] === 'never met' || rows[ri][1] === 'no') && !rows[ri][2] && rows[ri][0] !== 'Alive at the end') rows.splice(ri, 1);
+    rows.push(['Alive at the end', S.ending && S.ending.t === 'The Correction' ? '0 (all of them came apart with it)' : `${alive(S).length}${S.aliveBonus ? ' × 150' : ''}`, S.aliveBonus || 0]); for (let ri = rows.length - 1; ri >= 0; ri--) if ((rows[ri][1] === '—' || rows[ri][1] === 0 || rows[ri][1] === 'never met' || rows[ri][1] === 'no') && !rows[ri][2] && rows[ri][0] !== 'Alive at the end') rows.splice(ri, 1);
     S.scoreSheet = Object.fromEntries(rows.map(x => [x[0], x[2]]));
     let b = {}; try { b = JSON.parse(localStorage.getItem('tofu.shelter.best') || '{}'); } catch (e) { }
     let line;
@@ -6332,5 +6332,92 @@ ${k >= 0 ? t.slice(k) : t}`; }
       }
     } catch (e) { }
     return out;
+  };
+})();
+
+// ---------- The testers' eighteenth-round ideas and the first art and map critics (2026-12-05, DB said "yes"):
+// the Thing is always fought at the Gate, a raid that has killed its share leaves the rest for dead but breathing,
+// everyone alive at the end is worth points, and a bad Gate night gets its "worst night" card.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, Q = E.Q;
+  const list = a => a.length <= 1 ? (a[0] || '') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`;
+  const able = S => E.home(S).filter(o => o.alive && !o.sealed && !o.away && !o.damned && (o.hp || 0) > 0);
+
+  // ===== 1. the last night: whoever can stand goes up to the Gate
+  const ed = E.endDay;
+  E.endDay = S => {
+    try {
+      if (S.lastRaid && !S.lastNamed && (S.lastRaid === S.day + 1 || S.lastRaid === S.day)) {
+        const g = S.rooms.find(x => x.type === 'gate');
+        if (g && E.workers(S, g).length < Math.min(2, E.capOf(g))) {
+          const up = able(S).filter(o => o.room !== g.id).sort((a, b) => (b.skills.ranged + b.skills.melee) - (a.skills.ranged + a.skills.melee));
+          const moved = []; for (const o of up) { if (E.workers(S, g).length >= E.capOf(g)) break; if (E.assign(S, o, g)) moved.push(o.name); }
+          if (moved.length) E.log(S, `On the last night, ${list(moved)} went up to the Gate. Nobody had to tell them.`, '');
+        }
+      }
+    } catch (e) { }
+    return ed(S);
+  };
+  // its options count the people you really have
+  const cur = E.current;
+  E.current = S => {
+    const v = cur(S);
+    try {
+      if (v && Array.isArray(v.choices)) {
+        const n = able(S).length;
+        v.choices = v.choices.map(c => String(c).replace('the eight best fighters stand together', n >= 8 ? 'the eight best fighters stand together' : n <= 1 ? 'whoever is left stands alone' : `all ${n} of you stand together`));
+      }
+    } catch (e) { }
+    return v;
+  };
+
+  // ===== 2. inside the shelter: past its share, the hurt are left for dead but still breathing
+  const fi = E.fight;
+  E.fight = (S, party, foes, o = {}) => {
+    if (!o.inside) return fi(S, party, foes, o);
+    if (S._ikDay2 !== S.day) { S._ikDay2 = S.day; S._ik2 = 0; S._icap2 = Math.max(1, Math.ceil((foes || []).length * .75)); }
+    const m0 = (S.memorial || []).length;
+    const f = fi(S, party, foes, o);
+    try {
+      const dead = (f.dead || []).slice(), keep = Math.max(0, S._icap2 - S._ik2), back = dead.slice(keep);
+      S._ik2 += Math.min(dead.length, keep);
+      back.forEach(n => {
+        const p = S.people.find(x => x.name === n && !x.alive && x.diedDay === S.day); if (!p) return;
+        p.alive = true; p.hp = 1; delete p.diedDay; delete p.why;
+        const mi = S.memorial.map(m => m.name).lastIndexOf(`${p.name} ${p.last}`); if (mi >= m0) S.memorial.splice(mi, 1);
+        S.queue.forEach(q => { if (q.k === 'body' && q.p && q.p.ids) q.p.ids = q.p.ids.filter(id => id !== p.id); });
+        S.queue = S.queue.filter(q => q.k !== 'body' || (q.p && q.p.ids && q.p.ids.length));
+        if (Array.isArray(S.log)) S.log = S.log.filter(l => !String(l.t || l).startsWith(`${p.name} is gone.`));
+        f.dead = f.dead.filter(x => x !== n);
+        f.lines.push({ t: `${p.name} was left for dead, and was still breathing in the morning. The rest barred the door and kept quiet.`, k: 'good' });
+      });
+    } catch (e) { }
+    return f;
+  };
+
+  // ===== 3. a Gate that fell and took three or more gets its worst-night card
+  if (Q && Q.finish) {
+    const fin = Q.finish;
+    Q.finish = S => {
+      const q = S.quest, raid = q && q.defend, boss = raid && q.fight && (q.fight.foes || []).some(f => f.boss), m0 = (S.memorial || []).length;
+      const r = fin(S);
+      try {
+        if (raid && !boss) {
+          const dead = (S.memorial || []).slice(m0).filter(m => !m.dog).map(m => m.name.split(' ')[0]);
+          if (dead.length >= 3 && !S.queue.some(x => x.k === 'lastnight')) {
+            const ri = S.queue.findIndex(x => x.k === 'raid');
+            S.queue.splice(ri >= 0 ? ri + 1 : 0, 0, { k: 'lastnight', p: { names: dead, cleaned: 1 } });
+          }
+        }
+      } catch (e) { }
+      return r;
+    };
+  }
+
+  // ===== 4. everyone still breathing at the end counts
+  const fn = E.finish;
+  E.finish = (S, k) => {
+    try { if (k !== 'atone' && !S.aliveBonus) { const n = E.humans(S).filter(o => o.alive).length; if (n) { S.aliveBonus = n * 150; S.score += S.aliveBonus; } } } catch (e) { }
+    return fn(S, k);
   };
 })();
