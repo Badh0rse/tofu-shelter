@@ -6510,3 +6510,95 @@ ${k >= 0 ? t.slice(k) : t}`; }
     return v;
   };
 })();
+
+// ---------- The testers' twentieth-round ideas and the critics' third look (2026-12-06, DB said "do it"):
+// nobody fights after they have already left, every card about a night names the same dead, long survivor lists
+// are cut short, and the small text that contradicted the night.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, Q = E.Q;
+  const list = a => a.length <= 1 ? (a[0] || '') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`;
+  const RUN = /did not come back|on a run|on the road|out there|scaveng|Bled out at|Left behind at|left for|walked out|took the road|mercy|Lost at (?!the Gate)/i;
+
+  // ===== 1. once you have left, no raid follows you; the tally counts whoever really left
+  const settle = S => {
+    try {
+      if (!S.over) return;
+      const n = E.humans(S).filter(o => o.alive).length;
+      if (S.leaveN && n !== S.leaveN) { S.score += 19 * 2 * (n - S.leaveN); S.leaveBonus += 19 * 2 * (n - S.leaveN); S.leaveN = n; }
+      if (S.aliveBonus && S.aliveBonus !== n * 400) { S.score += n * 400 - S.aliveBonus; S.aliveBonus = n * 400; }
+    } catch (e) { }
+  };
+  E.settleEnd = settle;
+  if (Q && Q.startRaid && Q.finish) {
+    const sr = Q.startRaid;
+    Q.startRaid = S => {
+      if (S.over) { S.raidNow = null; return; }
+      S._n52 = (S.memorial || []).length;
+      try { const g = S.rooms.find(x => x.type === 'gate'); S._g52 = g ? E.workers(S, g).map(o => `${o.name} ${o.last}`) : []; } catch (e) { S._g52 = []; }
+      return sr(S);
+    };
+    // ===== 2. one list of the night's dead, used by every card about that night
+    const fin = Q.finish;
+    Q.finish = S => {
+      const q = S.quest, raid = q && q.defend, boss = raid && q.fight && (q.fight.foes || []).some(f => f.boss), m0 = S._n52 ?? (S.memorial || []).length;
+      const r = fin(S);
+      try {
+        if (raid && !boss) {
+          const fresh = (S.memorial || []).slice(m0).filter(m => !m.dog && !RUN.test(m.why || ''));
+          const night = [...new Set(fresh.map(m => m.name.split(' ')[0]))], gateN = fresh.filter(m => (S._g52 || []).includes(m.name)).length;
+          const rc = [...S.queue].reverse().find(x => x.k === 'raid');
+          if (rc && rc.p) { rc.p.night = night; rc.p.gateN = gateN; delete rc.p.gateDead; }
+          const ln = S.queue.find(x => x.k === 'lastnight');
+          if (ln) { if (night.length >= 2) { ln.p.names = night; ln.p.cleaned = 1; } }
+          else if (night.length >= 3) { const ri = S.queue.indexOf(rc); S.queue.splice(ri >= 0 ? ri + 1 : 0, 0, { k: 'lastnight', p: { names: night, cleaned: 1 } }); }
+        }
+      } catch (e) { }
+      S._n52 = null; S._g52 = null; settle(S);
+      return r;
+    };
+  }
+  const ed = E.endDay; E.endDay = S => { const r = ed(S); settle(S); return r; };
+  const fn = E.finish; E.finish = (S, k) => { const r = fn(S, k); S.raidNow = null; return r; };
+
+  if (EV.raid) {
+    const rv = EV.raid.view;
+    EV.raid.view = (S, p) => {
+      const v = rv(S, p);
+      try {
+        if (p.night) {
+          const said = p.night.length ? `${p.gateN ? `${p.gateN} fell on the Gate first. ` : ''}${list(p.night)} did not live to see the morning.` : 'Nobody died.';
+          v.text = String(v.text).replace(/\d+ fell on the Gate first\. /g, '').replace(/(?:[A-Z][^.\n]*? did not live to see the morning\.|Nobody died\.)/, said);
+        }
+        // diggers come from underneath: the Gate has nothing to show for it
+        if (/underneath|dug in|tunnel/i.test(v.text)) v.text = v.text.replace('The Gate is dented in three new places. Somebody painted a tally mark by each one.', 'There is a new hole in the floor of the lowest room. Somebody has already started filling it with rubble.');
+      } catch (e) { }
+      return v;
+    };
+  }
+
+  // ===== 3. a long list of the living reads as a count, not a wall of "and"
+  if (EV.lastnight) {
+    const lv = EV.lastnight.view;
+    EV.lastnight.view = (S, p) => {
+      const v = lv(S, p);
+      try {
+        v.text = String(v.text).replace(/((?:[A-Z][\w'-]* and )+[A-Z][\w'-]*) (are|is) all that is left\./, (m, names) => {
+          const a = names.split(' and ');
+          return a.length > 8 ? `${a.slice(0, 5).join(', ')} and ${a.length - 5} others are still here.` : `${list(a)} ${a.length > 1 ? 'are' : 'is'} all that is left.`;
+        });
+      } catch (e) { }
+      return v;
+    };
+  }
+
+  // ===== 4. small text that contradicted the week
+  const cur = E.current;
+  E.current = S => {
+    const v = cur(S);
+    try {
+      if (v && v.text && /Nobody died\. Write it down\./.test(v.text) && (S.memorial || []).some(m => !m.dog && m.day >= S.day - 7)) v.text = v.text.replace('Seven days of chores and watches. Nobody died. Write it down.', 'Seven days of chores and watches. Somebody wrote it down anyway.');
+      if (v && Array.isArray(v.choices) && v.choices[0] === 'Let all 2 in') v.choices = ['Let both in', ...v.choices.slice(1).map(c => String(c).replace(/^Take two, turn the rest away$/, '~Take two, turn the rest away'))];
+    } catch (e) { }
+    return v;
+  };
+})();

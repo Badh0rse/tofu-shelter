@@ -575,3 +575,10 @@ em.gt.tn{background:#6e1f19;color:#fff;animation:gtpulse 1.6s ease-in-out infini
 .rmap .rring{fill:none;stroke:#e8a33c66;stroke-dasharray:4 4}
 .rmap .rringt{font:700 8px system-ui;fill:#e8a33caa;text-anchor:middle;paint-order:stroke;stroke:#000;stroke-width:2}
 .rmap .rpin.hov circle:not(.halo){stroke:#fff;stroke-width:3}
+
+/* round 52: the whole bottom row, rings you can read, grime on the living, a picture on every card */
+#rooms{grid-auto-rows:168px}
+.rmap .rring{stroke:#f0b04acc;stroke-dasharray:6 4}
+.rmap .rringt{fill:#ffd27a;font-weight:800}
+.fu:not(.side-r) img{filter:saturate(.72) sepia(.14) brightness(.9) contrast(1.05)}
+.dart.ban{padding:0}.dart.ban img{width:100%;height:100%;object-fit:cover;filter:saturate(.8) brightness(.85)}
