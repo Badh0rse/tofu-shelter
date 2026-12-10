@@ -3004,7 +3004,7 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
   const gateCheck = S => {
     if (S.day < 25 || S.day - (S.gateTold ?? -99) < 15) return;
     const g = S.rooms.find(r => r.type === 'gate'); if (!g) return;
-    const want = Math.min(E.capOf(g), Math.max(2, Math.ceil(home(S).length / 5))), have = E.workers(S, g).length;
+    const want = Math.min(E.capOf(g), Math.max(2, Math.ceil(E.humans(S).filter(o => o.alive && !o.away).length * .15))), have = E.workers(S, g).length;
     if (have < want) { S.gateTold = S.day; E.log(S, `The Gate has ${have} on it. With ${(n => `${n} ${n === 1 ? 'person' : 'people'}`)(E.humans(S).filter(o => o.alive).length)} to protect, it needs at least ${want}, or whatever breaks through goes room to room.`, 'bad'); }
   };
 
@@ -4760,7 +4760,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
       ['Levels gained', S.lvGain || 0, (S.lvGain || 0) * 15],
       ['Sky strikes lived through', st.strikes || 0, S.strikePts || 0],
       ['The Thing in the Ash', S.lastOut ? { killed: 'killed', off: 'driven off', in: 'got in' }[S.lastOut] : S.stayed ? 'not yet' : 'never met', S.thingPts || 0],
-      ['Stayed below', S.stayed ? 'yes' : (S.leaveK === 'shutdown' || S.leaveK === 'council') ? 'yes, your own way' : 'no', S.stayed ? 500 : 0],
+      ['Stayed below', S.stayed ? 'yes' : (S.leaveK === 'shutdown' || S.leaveK === 'council') ? 'yes, your own way' : 'no', S.stayed ? 2000 : 0],
       [S.leaveK === 'shutdown' ? 'Went below on your own' : S.leaveK === 'council' ? 'Waited it out for the Council' : S.leaveK === 'fleet' ? 'Left as the sky fell' : 'Left before the sky fell', S.leaveBonus ? (S.leaveK === 'shutdown' ? `${S.leaveN} of you, below without her (the weeks below told, not played)` : S.leaveK === 'council' ? `${S.leaveN} of you, below until the sky stopped falling (told, not played)` : `${S.leaveN} of you left ${S.leaveK === 'fleet' ? 'on the ships, as it fell' : 'before the sky fell'}`) : '—', S.leaveBonus || 0],
       ['Foes beaten', foes, c.foesED * 3 + Math.max(0, foes - c.foesED) * 5],
       ['Boss nights held', `${tro} of 3${tro ? ` (${S.trophies.join(', ')})` : ''}`, tro * 2000],
@@ -4770,12 +4770,13 @@ ${k >= 0 ? t.slice(k) : t}`; }
       ['Waits survived', st.survivedWait || 0, (st.survivedWait || 0) * 40],
       ['Ending', S.ending ? S.ending.t : 'nobody left', bonus],
     ];
-    const known = rows.reduce((a, x) => a + x[2], 0);
+    if (S.erasedPen) rows.push(['Erased by The Correction', 'everyone you saved', -S.erasedPen]);
+    const known = rows.reduce((a, x) => a + x[2], 0) + (S.aliveBonus || 0);
     const lump = S.dayN ? S.score - known : Math.max(0, S.score - known), qn = Object.values(S.qcount || {}).reduce((a, v) => a + v, 0);
     const qs = Math.max(0, Math.min(lump, Math.round(S.scQ || 0))), cs = Math.max(0, Math.min(lump - qs, Math.round(S.scC || 0)));
     rows.push(['Quests and runs', `${qn} quest${qn === 1 ? '' : 's'} finished`, qs]);
     rows.push(['Rescues and good calls on cards', `${st.rescued || 0} rescued`, cs]);
-    rows.push(['Story and everything else', 'the rest', lump - qs - cs]);
+    rows.push(['Story choices, births, finds and small wins', 'everything else on the cards', lump - qs - cs]);
     rows.push(['Alive at the end', S.ending && S.ending.t === 'The Correction' ? '0 (all of them came apart with it)' : `${alive(S).length}${S.aliveBonus ? ' × 400' : ''}`, S.aliveBonus || 0]); for (let ri = rows.length - 1; ri >= 0; ri--) if ((rows[ri][1] === '—' || rows[ri][1] === 0 || rows[ri][1] === 'never met' || rows[ri][1] === 'no') && !rows[ri][2] && rows[ri][0] !== 'Alive at the end') rows.splice(ri, 1);
     S.scoreSheet = Object.fromEntries(rows.map(x => [x[0], x[2]]));
     let b = {}; try { b = JSON.parse(localStorage.getItem('tofu.shelter.best') || '{}'); } catch (e) { }
@@ -5775,8 +5776,8 @@ ${k >= 0 ? t.slice(k) : t}`; }
           const hi = (q.log || []).findIndex(l => l.k === 'head' && /The Thing in the Ash is at the Gate/.test(l.t || ''));
           if (hi >= 0 && (S.memorial || []).length <= (q.m0 ?? 1e9)) {
             const downed = new Set((q.log || []).slice(hi).map(l => (/^(.+) goes down\.$/.exec(l.t || '') || [])[1]).filter(Boolean));
-            const d = q.team.map(id => S.people.find(o => o.id === id)).filter(o => o && o.alive && downed.has(o.name)).sort((a, b) => (a.hp || 0) - (b.hp || 0))[0];
-            if (d) E.kill(S, d, 'Went down under The Thing in the Ash on the last night, and did not get up.');
+            const d = q.team.map(id => S.people.find(o => o.id === id)).filter(o => o && o.alive && downed.has(o.name) && !(S.lastHero && S.lastHero.kb === o.name)).sort((a, b) => (a.hp || 0) - (b.hp || 0))[0];
+            if (d) E.kill(S, d, (d.hp || 0) > 0 ? 'Got back up under The Thing in the Ash on the last night, and went down again at the end. This time for good.' : 'Went down under The Thing in the Ash on the last night, and did not get up.');
           }
           S.lastHero.dead = [...new Set((S.memorial || []).slice(q.m0 ?? 1e9).filter(m => !m.dog).map(m => m.name.split(' ')[0]))];
         } catch (e) { }
@@ -6517,7 +6518,8 @@ ${k >= 0 ? t.slice(k) : t}`; }
 (function () {
   const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, Q = E.Q;
   const list = a => a.length <= 1 ? (a[0] || '') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`;
-  const RUN = /did not come back|on a run|on the road|out there|scaveng|Bled out at|Left behind at|left for|walked out|took the road|mercy|Lost at (?!the Gate)/i;
+  const RUN0 = /did not come back|on a run|on the road|out there|scaveng|Left behind at|left for|walked out|took the road|mercy/i;
+  const RUN = { test: why => { if (RUN0.test(why)) return true; const m = /(?:Bled out|Lost|Killed) at (?:the )?([^.,]+)/i.exec(why); if (!m) return false; const D = globalThis.SHELTER_DATA, rooms = Object.values((D && D.ROOMS) || {}).map(d => String(d.name).toLowerCase()); const at = m[1].toLowerCase().trim(); return !/gate|hatch|watch|entry/.test(at) && !rooms.some(r => at.startsWith(r) || r.startsWith(at)); } };
 
   // ===== 1. once you have left, no raid follows you; the tally counts whoever really left
   const settle = S => {
@@ -6596,9 +6598,63 @@ ${k >= 0 ? t.slice(k) : t}`; }
   E.current = S => {
     const v = cur(S);
     try {
-      if (v && v.text && /Nobody died\. Write it down\./.test(v.text) && (S.memorial || []).some(m => !m.dog && m.day >= S.day - 7)) v.text = v.text.replace('Seven days of chores and watches. Nobody died. Write it down.', 'Seven days of chores and watches. Somebody wrote it down anyway.');
+      if (v && v.text && /Nobody died\. Write it down\./.test(v.text) && (S.memorial || []).some(m => m.day >= S.day - 7)) v.text = v.text.replace('Seven days of chores and watches. Nobody died. Write it down.', 'Seven days of chores and watches. Somebody wrote it down anyway.');
       if (v && Array.isArray(v.choices) && v.choices[0] === 'Let all 2 in') v.choices = ['Let both in', ...v.choices.slice(1).map(c => String(c).replace(/^Take two, turn the rest away$/, '~Take two, turn the rest away'))];
     } catch (e) { }
     return v;
   };
+})();
+
+// ---------- The testers' twenty-first-round ideas (2026-12-10, DB: "yes do it, back up to 8.5 and 9"):
+// cards that remember what you decided, every death that night gets its "is gone" line.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, Q = E.Q;
+
+  // ===== 1. you shut her down: she has nothing left to offer you
+  if (EV.q_end) {
+    const qv = EV.q_end.view;
+    EV.q_end.view = S => {
+      const v = qv(S);
+      try {
+        if (S.qoff && Array.isArray(S.qend) && Array.isArray(v.choices)) {
+          const keep = S.qend.map((k, i) => (k === 'sim' || k === 'fold') ? -1 : i).filter(i => i >= 0);
+          if (keep.length && keep.length < S.qend.length) { v.choices = keep.map(i => v.choices[i]); S.qend = keep.map(i => S.qend[i]); }
+        }
+      } catch (e) { }
+      return v;
+    };
+  }
+
+  // ===== 2. the hatch stays shut when the law says so, on every card that would open it
+  const LET = /^(Let (them|him|her|both|all|the \w+) |Take (them|him|her) |Take them both|Take two|Take one|Check (his|her|their) teeth, then let)/i;
+  const cur = E.current;
+  E.current = S => {
+    const c = cur(S);
+    try {
+      if (c && Array.isArray(c.choices) && E.lawOn && E.lawOn(S, 'sealed') && c.key !== 'law' && !/law/i.test(c.title || '')) {
+        let ch = c.choices.map(t => { t = String(t); return t[0] !== '~' && LET.test(t) ? `~${t} (the law says the hatch stays shut)` : t; });
+        if (ch.every(t => t[0] === '~')) ch[ch.length - 1] = ch[ch.length - 1].replace(/^~/, '').replace(' (the law says the hatch stays shut)', ' (break the law)');
+        c.choices = ch;
+      }
+    } catch (e) { }
+    return c;
+  };
+
+  // ===== 3. every death that night is said out loud, not just the ones in a fight
+  if (Q && Q.finish) {
+    const fin = Q.finish;
+    Q.finish = S => {
+      const m0 = (S.memorial || []).length, raid = S.quest && S.quest.defend;
+      const r = fin(S);
+      try {
+        if (raid && Array.isArray(S.log)) {
+          (S.memorial || []).slice(m0).filter(m => !m.dog).forEach(m => {
+            const first = m.name.split(' ')[0];
+            if (!S.log.some(l => String(l.t || l).startsWith(`${first} is gone.`))) E.log(S, `${first} is gone. ${m.why || ''}`.trim(), 'bad');
+          });
+        }
+      } catch (e) { }
+      return r;
+    };
+  }
 })();

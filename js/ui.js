@@ -256,7 +256,7 @@
   }
   // ---------- walking: people follow doors along a level and the ladder between levels
   // geometry. Rooms are 200px tall (Buddy: a little more spacious). With S.mid the ladder runs down the middle, two rooms each side.
-  const RH = 207, FEET = r => r * RH + 189;
+  const RH = 175, FEET = r => r * RH + 157;
   let CELL = (1176 - 7 * (E.COLS - 1)) / E.COLS, SHAFT = 39, RL = 76;
   function geo() { const mid = S && S.mid; CELL = mid ? (1244 - 76 - 28) / 4 : (1176 - 7 * (E.COLS - 1)) / E.COLS; RL = mid ? 8 : 76; SHAFT = mid ? 8 + 2 * (CELL + 7) + 38 : 39; }
   const colX = c => (S && S.mid) ? (c <= 1 ? c * (CELL + 7) : 2 * (CELL + 7) + 76 + 7 + (c - 2) * (CELL + 7)) : c * (CELL + 7); // inside #rooms
@@ -349,7 +349,7 @@
       const res = crowd.map((p, i) => {
         const x = p.sealed ? 66 + i * 12 : (i + 1) / (crowd.length + 1) * 100, flag = p.ill || p.wait || p.stress >= 8 || p.hp < E.maxHp(p) / 2 || p.exh >= 4;
         const h = p.sealed ? 108 : 124;
-        if (talk[p.id] && !walk.ids.has(p.id)) { bubs.push(`<div class="say" style="left:${Math.max(70, Math.min(1180, colX(s.col) + roomWide(r) * x / 100))}px;top:${s.row * RH + 7 + (200 - 18 - h) + 6}px">${esc(talk[p.id])}</div>`); }
+        if (talk[p.id] && !walk.ids.has(p.id)) { bubs.push(`<div class="say" style="left:${Math.max(70, Math.min(1180, colX(s.col) + roomWide(r) * x / 100))}px;top:${s.row * RH + 7 + (168 - 18 - h) + 6}px">${esc(talk[p.id])}</div>`); }
         if (walk.ids.has(p.id)) return '';
         const wd = wander[p.id] || {}, face = wd.dir || (x > 55 ? -1 : 1);
         return `<div class="res ${sel === p.id ? 'sel' : ''}${p.hunger >= 2 || p.exh >= 4 ? ' worn' : ''}${p.ill ? ' sick' : ''}" data-p="${p.id}" style="left:${x}%;--dx:${(wd.dx || 0).toFixed(0)}px">${fig(p, h, face)}${dogSp(p, face)}${(() => { const m = mood(p); return m ? `<span class="mood ${m[1]}" data-mood="${p.id}" title="Click to hear them">${m[0]}</span>` : ''; })()}<div class="tag"><b>${esc(p.name)}${!p.damned && p.dmd >= 20 ? ` <em class="dmdn" title="Infection: ${p.dmd} of 32">${p.dmd}</em>` : ''}</b><i><u style="width:${p.dmd / 32 * 100}%;background:${dcol(p.dmd)}"></u></i></div></div>`;
@@ -364,7 +364,7 @@
     return `<div id="base"><div id="shaft" style="height:${h}px;left:${SHAFT - 27}px"></div><div id="rooms" style="${S.mid ? 'margin-left:8px;grid-template-columns:1fr 1fr 76px 1fr 1fr' : ''}">${cells.join('')}<div class="digrow" style="grid-row:${rows + 1}${S.mid ? ';grid-column:1/6' : ''}"><button id="dig">Dig a new level (${E.digCost(S)} scrap)</button>${ladBtns}</div>${doorsHtml(rows)}${sideL}${bubs.join('')}</div></div>${heardHtml()}`;
   }
   function doorsHtml(rows) {
-    const out = [], at = (x, row) => `<img class="door" src="art/ui/door.svg" style="left:${x - RL - 25}px;top:${FEET(row) - 148}px">`;
+    const out = [], at = (x, row) => `<img class="door" src="art/ui/door.svg" style="left:${x - RL - 25}px;top:${FEET(row) - 124}px;height:124px">`;
     for (let row = 0; row < rows; row++) {
       const shaftHere = !S.hall || (row > 0 && row <= ((S.lad || {}).c ?? 0));
       if (shaftHere) out.push(`<div class="land" style="top:${FEET(row) - 3}px;left:${SHAFT - RL - 30}px"></div>`);
@@ -883,9 +883,9 @@
     if (tm) {
       S.sites.forEach(s => E.siteReal(S, s, s.miles <= 3));
       const H = S.town.home, open = sites.filter(s => s.x != null), xs = [H[0], ...open.map(s => s.x)], ys = [H[1], ...open.map(s => s.y)];
-      const dX = Math.max(...xs.map(x => Math.abs(x - H[0]))) + 40, dY = Math.max(...ys.map(y => Math.abs(y - H[1]))) + 40; let x0 = H[0] - dX, x1 = H[0] + dX, y0 = H[1] - dY, y1 = H[1] + dY; const w = Math.max(x1 - x0, 260, (y1 - y0) * 16 / 9), h = w * 9 / 16, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      let x0 = Math.min(...xs) - 40, x1 = Math.max(...xs) + 40, y0 = Math.min(...ys) - 40, y1 = Math.max(...ys) + 40; const w = Math.max(x1 - x0, 260, (y1 - y0) * 16 / 9), h = w * 9 / 16, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
       const rt = site && site.x != null ? E.townRoute(S, H, [site.x, site.y]) : null;
-      rmap = `<div class="rmap"><svg viewBox="${(cx - w / 2).toFixed(0)} ${(cy - h / 2).toFixed(0)} ${w.toFixed(0)} ${h.toFixed(0)}">${townBase(S.town.k, tm).map}${(() => { const r = open.filter(s => s.miles > 0).map(s => Math.hypot(s.x - H[0], s.y - H[1]) / s.miles).sort((a, b) => a - b), ppm = r.length ? r[r.length >> 1] : 0; return ppm ? [1, 2, 3].map(k => `<circle class="rring" cx="${H[0]}" cy="${H[1]}" r="${(ppm * k).toFixed(1)}" stroke-width="${(w / 220).toFixed(2)}"/><text class="rringt" x="${H[0]}" y="${(H[1] - ppm * k - w / 160).toFixed(1)}" style="font-size:${(w / 34).toFixed(1)}px;stroke-width:${(w / 260).toFixed(2)}px">${k} mi</text>`).join('') : ''; })()}${rt ? `<path d="${pl(rt.map(p => [+(+p[0]).toFixed(1), +(+p[1]).toFixed(1)]))}" class="rroute" stroke-width="${(w / 160).toFixed(2)}"/>` : ''}
+      rmap = `<div class="rmap"><svg viewBox="${(cx - w / 2).toFixed(0)} ${(cy - h / 2).toFixed(0)} ${w.toFixed(0)} ${h.toFixed(0)}">${townBase(S.town.k, tm).map}${(() => { const r = open.filter(s => s.miles > 0).map(s => Math.hypot(s.x - H[0], s.y - H[1]) / s.miles).sort((a, b) => a - b), ppm = r.length ? r[r.length >> 1] : 0; return ppm ? [1, 2, 3].map(k => `<circle class="rring" cx="${H[0]}" cy="${H[1]}" r="${(ppm * k).toFixed(1)}" stroke-width="${(w / 220).toFixed(2)}"/><text class="rringt" ${(() => { const R = ppm * k, m = w / 30, L = cx - w / 2, T = cy - h / 2, c = [[H[0] - R, H[1] + w / 120], [H[0] + R, H[1] + w / 120], [H[0], H[1] - R - w / 160], [H[0], H[1] + R + w / 40]].find(([x, y]) => x > L + m && x < L + w - m && y > T + m && y < T + h - m / 2); return c ? `x="${c[0].toFixed(1)}" y="${c[1].toFixed(1)}"` : 'display="none"'; })()} style="font-size:${(w / 34).toFixed(1)}px;stroke-width:${(w / 260).toFixed(2)}px">${k} mi</text>`).join('') : ''; })()}${rt ? `<path d="${pl(rt.map(p => [+(+p[0]).toFixed(1), +(+p[1]).toFixed(1)]))}" class="rroute" stroke-width="${(w / 160).toFixed(2)}"/>` : ''}
         ${open.map(s => `<g class="rpin ${m.site === s.id ? 'on' : ''} ${s.visits >= 3 ? 'off' : ''} ${s.hot ? 'hot' : ''} ${s.visits ? `st${s.status}` : 'nv'}" data-site="${s.id}" transform="translate(${s.x} ${s.y}) scale(${(w / 330).toFixed(2)})">${s.hot ? '<circle class="halo" r="9"/>' : ''}<circle r="${m.site === s.id ? 7 : 5}"/>${s.visits && s.status === 0 ? '<path class="x" d="M-3 -3L3 3M3 -3L-3 3"/>' : ''}<title>${esc(s.name)} · ${s.miles} mi · ${s.visits ? esc(E.STATUS_NAME[s.status]) : 'not searched yet'}${s.hot ? ' · hot zone' : ''}</title></g>`).join('')}
         <g class="rhome" transform="translate(${H[0]} ${H[1]}) scale(${(w / 330).toFixed(2)})"><circle r="6"/><text y="15">The hatch</text></g></svg><div class="rleg rleg2"><i class="nv"></i>Not searched <i class="st2"></i>Barely <i class="st1"></i>Partly <i class="st0"></i>Heavily looted <i class="hot"></i>Hot zone</div><small>${esc(tm.title)}${site ? ` &middot; ${esc(site.name)}, ${esc(site.street)}` : ' &middot; pick a place on the list or the map'}</small></div>`;
     }

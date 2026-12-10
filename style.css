@@ -582,3 +582,10 @@ em.gt.tn{background:#6e1f19;color:#fff;animation:gtpulse 1.6s ease-in-out infini
 .rmap .rringt{fill:#ffd27a;font-weight:800}
 .fu:not(.side-r) img{filter:saturate(.72) sepia(.14) brightness(.9) contrast(1.05)}
 .dart.ban{padding:0}.dart.ban img{width:100%;height:100%;object-fit:cover;filter:saturate(.8) brightness(.85)}
+
+/* round 53: off-white rings, Partly reads apart from Barely, card picture as a banner */
+.rmap .rring{stroke:#dfeef2a6;stroke-dasharray:6 4}
+.rmap .rringt{fill:#eaf6f8}
+.rmap .rpin.st1 circle{fill:#8fa3ad}.rmap .rleg i.st1{background:#8fa3ad}
+.dcard:has(>.dart.ban){flex-direction:column;gap:10px}
+.dcard>.dart.ban{width:100%;height:190px}
