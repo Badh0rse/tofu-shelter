@@ -103,7 +103,7 @@
   function choose(S, c) {
     const k = c.key;
     if (k === 'sick') { const x = S.people.find(o => o.id === S.queue[0].p.id), d = x && x.ill && E.ILL[x.ill.k]; if (!d) return 2; if (d.bact && (E.items(S).antibiotics || 0) > 0) return 0; if (S.res.meds >= 4) return 1; return d.spread && E.cells(S) > E.sealed(S).length ? 3 : 2; }
-    if (k === 'lawprompt') return c.choices[0].includes('Half rations') || c.choices[0].includes('Seal') ? 0 : 1;
+    if (k === 'lawprompt') return c.choices[0].includes('Half rations') || (c.choices[0].includes('Seal') && E.humans(S).length >= E.bedsOf(S) - 2) ? 0 : 1;
     if (k === 'mercenary') return E.humans(S).length < E.bedsOf(S) ? 0 : 1;
     if (k === 'appoint' || k === 'succession') return 0;
     if (k === 'unrest') return 0;

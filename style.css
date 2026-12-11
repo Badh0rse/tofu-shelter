@@ -589,3 +589,8 @@ em.gt.tn{background:#6e1f19;color:#fff;animation:gtpulse 1.6s ease-in-out infini
 .rmap .rpin.st1 circle{fill:#8fa3ad}.rmap .rleg i.st1{background:#8fa3ad}
 .dcard:has(>.dart.ban){flex-direction:column;gap:10px}
 .dcard>.dart.ban{width:100%;height:190px}
+
+/* round 54: looted pins that overlap become one numbered badge; a taller map */
+.rmap .rpin.clu circle{fill:#3d3a35;stroke:#c9c2b4;stroke-width:1.4}
+.rmap .rpin.clu .cn{font:800 8.5px system-ui;fill:#f3ead8;text-anchor:middle;pointer-events:none}
+.rmap svg{min-height:330px}

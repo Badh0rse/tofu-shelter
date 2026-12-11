@@ -4383,7 +4383,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
           (q.log || []).forEach(l => {
             const t = String(l.t || '');
             if (l.k === 'round' || /^Round \d+$/.test(t)) { if (cur.lines.length) rounds.push(cur); cur = { n: rounds.length + 2, lines: [] }; return; }
-            if ((boss && t.includes(boss)) || /falls\.|goes down|bled out|COSMIC CRIT/i.test(t)) cur.lines.push(t);
+            if ((boss && t.includes(boss)) || /falls\.|goes down|is back up|drives the needle|treats [A-Z]\w+: \+|bled out|COSMIC CRIT/i.test(t)) cur.lines.push(t);
           });
           if (cur.lines.length) rounds.push(cur);
           S.bossFightLog = rounds.slice(0, 8).map((r, i) => `Round ${i + 1}: ${r.lines.slice(0, 3).join(' ')}`);
@@ -5093,7 +5093,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
         }
         if (f && q.defend && (S.bossAfterPending || S.lastFight)) {
           const up = q.team.map(id => S.people.find(o => o.id === id)).filter(o => o && o.alive && o.hp > 0);
-          if (!q.turn) { const down = (q.log || []).slice().reverse().find(l => /goes down/.test(l.t || '')); if (down && up.length <= Math.ceil(q.team.length / 2)) q.turn = `Round ${f.round}, when ${String(down.t).replace(/ goes down\.?$/, '')} went down`; }
+          if (!q.turn) { const down = (q.log || []).slice().reverse().find(l => /goes down/.test(l.t || '')); if (down && up.length <= Math.ceil(q.team.length / 2)) q.turn = `Round ${(() => { const L = q.log || [], di = L.lastIndexOf(down); return 1 + L.slice(0, di).filter(l => l.k === 'round' || /^Round \d+$/.test(String(l.t || ''))).length; })()}, when ${String(down.t).replace(/ goes down\.?$/, '')} went down`; }
         }
       } catch (e) { }
       return et0(S);
@@ -5151,7 +5151,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
       if (last) {
         try {
           let cur = []; const rounds = [];
-          (q.log || []).forEach(l => { const t = String(l.t || ''); if (l.k === 'round' || /^Round \d+$/.test(t)) { if (cur.length) rounds.push(cur); cur = []; return; } if (t.includes(THING) || /falls\.|goes down|bled out|COSMIC CRIT|inner door/i.test(t)) cur.push(t); });
+          (q.log || []).forEach(l => { const t = String(l.t || ''); if (l.k === 'round' || /^Round \d+$/.test(t)) { if (cur.length) rounds.push(cur); cur = []; return; } if (t.includes(THING) || /falls\.|goes down|is back up|drives the needle|treats [A-Z]\w+: \+|bled out|COSMIC CRIT|inner door/i.test(t)) cur.push(t); });
           if (cur.length) rounds.push(cur);
           lines = rounds.slice(0, 12).map((r, i) => `Round ${i + 1}: ${r.slice(0, 3).join(' ')}`);
         } catch (e) { }
@@ -5235,7 +5235,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
       if (dn) { if (down.has(dn[1])) return; down.add(dn[1]); }
       if (l.k === 'round' || m) { rounds.push(cur); cur = { n: m ? +m[1] : cur.n + 1, lines: [], hp: cur.hp }; return; }
       if (l.snap && bi >= 0 && l.snap.f && l.snap.f[bi] != null) cur.hp = l.snap.f[bi];
-      const pri = /goes down|bled out|inner door|falls\.|keeps .+ alive|COSMIC CRIT|still hanging on/i.test(t) ? 0 : boss && t.includes(boss) ? 1 : null;
+      const pri = /goes down|is back up|drives the needle|treats [A-Z]\w+: \+|bled out|inner door|falls\.|keeps .+ alive|COSMIC CRIT|still hanging on/i.test(t) ? 0 : boss && t.includes(boss) ? 1 : null;
       if (pri != null) cur.lines.push({ t, pri, i: cur.lines.length });
     });
     rounds.push(cur);
@@ -5330,7 +5330,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const OUT = {
     killed: { pts: 5000, t: `It died on the Gate. When it finally stopped moving, it took six of them to be sure. Nobody cheered. They just sat down where they were.`, end: 'and the thing that lived in the ash is dead at your Gate. Its bones are the first thing anyone has built with up there.' },
     off: { pts: 1000, t: `It broke through, and then it broke. Burned and bleeding, it dragged itself back into the ash before dawn, and did not come back.`, end: 'and the thing in the ash is still out there, slower now. Some nights you hear it digging, far off, somewhere else.' },
-    in: { pts: -500, t: `It came through. What was left of the night happened in the dark, room by room. In the morning the lowest level was bricked up, with it inside.`, end: 'and the thing in the ash is in the lowest rooms, behind the bricks. Some nights you hear it under the floor.' },
+    in: { pts: -1500, t: `It came through. What was left of the night happened in the dark, room by room. In the morning the lowest level was bricked up, with it inside.`, end: 'and the thing in the ash is in the lowest rooms, behind the bricks. Some nights you hear it under the floor.' },
   };
   if (E.END && E.END.stay) {
     const sx = E.END.stay.x;
@@ -5464,7 +5464,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const fn0 = E.finish;
   E.finish = (S, k) => {
     try {
-      if (k !== 'stay' && k !== 'atone' && !S.stayed && S.day >= 360 && !S.leaveBonus) { const n = alive(S).length; if (n) { S.leaveN = n; S.leaveK = k; S.leaveBonus = 8500 + 19 * (10 + 2 * n); S.score += S.leaveBonus; } }
+      if (k !== 'stay' && k !== 'atone' && !S.stayed && S.day >= 360 && !S.leaveBonus) { const n = alive(S).length; if (n) { S.leaveN = n; S.leaveK = k; S.leaveBonus = k === 'shutdown' ? 2000 : 8500 + 19 * (10 + 2 * n); S.score += S.leaveBonus; } }
     } catch (e) { }
     return fn0(S, k);
   };
@@ -5588,7 +5588,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
       if (!cur) cur = { n: off + 1, lines: [] };
       if (dn) { if (down.has(dn[1])) return; down.add(dn[1]); }
       if (who && t.includes(`${who} falls`)) hp = 0;
-      const pri = (who && t.startsWith(`${who} hits`)) || (who && t.includes(`! ${who} hits`)) || /goes down|bled out|is dead\.|inner door|deep door|falls\.|keeps .+ alive|COSMIC CRIT|still hanging on/i.test(t) ? 0 : (who && t.includes(who)) || (boss && t.includes(boss)) ? 1 : null;
+      const pri = (who && t.startsWith(`${who} hits`)) || (who && t.includes(`! ${who} hits`)) || /goes down|is back up|drives the needle|treats [A-Z]\w+: \+|bled out|is dead\.|inner door|deep door|falls\.|keeps .+ alive|COSMIC CRIT|still hanging on/i.test(t) ? 0 : (who && t.includes(who)) || (boss && t.includes(boss)) ? 1 : null;
       if (pri != null) cur.lines.push({ t, pri, i: cur.lines.length });
     });
     while (bh.length) { const b = bh.shift(); hp = b.hp; max = b.max; who = b.n; }
@@ -6657,4 +6657,72 @@ ${k >= 0 ? t.slice(k) : t}`; }
       return r;
     };
   }
+})();
+
+// ---------- The testers' twenty-second-round ideas (2026-12-11, DB: "build it"):
+// the hatch law only locks real let-in choices, Q.U.E.S.T. stays quiet once she is gone, a night's dead are
+// counted once, "the worst night" means the worst so far, fewer repeated asks, and a dog that dies the night it came.
+(function () {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS;
+  const list = a => a.length <= 1 ? (a[0] || '') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`;
+  const LOCK = ' (the law says the hatch stays shut)';
+  const REAL = /^(Let (him|her|them|both|all \d+|the \w+) in\b|Let both in|Take (him|her|them) in\b|Take them both$|Take two, turn the rest away|Check (his|her|their) teeth, then let|Bring them home$|Open the hatch$|Tell them to come$)/i;
+
+  const cur = E.current;
+  E.current = S => {
+    const c = cur(S);
+    try {
+      if (c && Array.isArray(c.choices)) {
+        const sealed = E.lawOn && E.lawOn(S, 'sealed');
+        // ===== 1. undo last round's over-wide lock, then lock only what really opens the hatch
+        let ch = c.choices.map(t => { t = String(t); if (t.includes(LOCK) || / \(break the law\)$/.test(t)) { const raw = t.replace(/^~/, '').replace(LOCK, '').replace(' (break the law)', ''); return sealed && REAL.test(raw) ? `~${raw}${LOCK}` : raw; } return sealed && t[0] !== '~' && REAL.test(t) ? `~${t}${LOCK}` : t; });
+        if (ch.every(t => t[0] === '~')) ch[ch.length - 1] = ch[ch.length - 1].replace(/^~/, '').replace(LOCK, ' (break the law)');
+        c.choices = ch;
+      }
+      // ===== 2. once she is gone, nobody hears from her
+      if (c && S.qoff && c.text) c.text = String(c.text).replace(' For once, Q.U.E.S.T. did not say anything.', ' There was nothing on it but rain.');
+      // ===== 5. a dog that did not live through its first night
+      if (c && /^A dog: /.test(c.title || '')) { const n = c.title.slice(7), d = (S.dogs || []).find(x => x.name === n); if (d && !d.alive) c.text = `${n}, a ${d.breed}, came home with you. It found the warmest spot by the stove, and did not get long in it.`; }
+      // count the asks
+      const k = S.queue[0] && S.queue[0].k;
+      if (k && k !== S._askSeen) { S._askSeen = k; if (k === 'buildq') S.bqN = (S.bqN || 0) + 1; if (k === 'hidestores') S.hideN = (S.hideN || 0) + 1; }
+      if (!S.queue.length) S._askSeen = null;
+    } catch (e) { }
+    return c;
+  };
+  // Q.U.E.S.T. talk in overheard lines stops when she does
+  if (Array.isArray(E.DIALOGUE)) E.DIALOGUE.forEach(d => { const w0 = d.when; if (d.k === 'quest' || (d.lines || []).some(([, t]) => /Q\.U\.E\.S\.T\.|on the radio/.test(t))) d.when = (S, a, b) => !S.qoff && (w0 ? w0(S, a, b) : true); });
+
+  // ===== 3. a night's dead, counted after every one of them is in; the worst night is the worst so far
+  if (EV.lastnight) {
+    const lv = EV.lastnight.view;
+    EV.lastnight.view = (S, p) => {
+      try {
+        if (!p.day) p.day = S.day;
+        const D = globalThis.SHELTER_DATA, rooms = Object.values((D && D.ROOMS) || {}).map(d => String(d.name).toLowerCase());
+        const away = m => /did not come back|on a run|on the road|out there|scaveng|Left behind at|left for|walked out|took the road|mercy|turned|Quarantine/i.test(m.why || '') || (() => { const x = /(?:Bled out|Lost|Killed) at (?:the )?([^.,]+)/i.exec(m.why || ''); if (!x) return false; const at = x[1].toLowerCase().trim(); return !/gate|hatch|watch|entry/.test(at) && !rooms.some(r => at.startsWith(r) || r.startsWith(at)); })();
+        const that = (S.memorial || []).filter(m => !m.dog && (m.day === p.day || m.day === p.day - 1) && !away(m)).map(m => m.name.split(' ')[0]);
+        if (p.names && p.names.length) { const all = [...new Set([...p.names, ...that.filter(n => that.length <= p.names.length + 3)])]; p.names = all; }
+        if (!p.ranked) { p.ranked = 1; p.worst = (p.names || []).length > (S.worstN || 0); if (p.worst) S.worstN = (p.names || []).length; }
+      } catch (e) { }
+      const v = lv(S, p);
+      try { if (!p.worst && v.title === 'The worst night') v.title = 'A bad night'; } catch (e) { }
+      return v;
+    };
+  }
+
+  // ===== 4. the same ask reads differently each time it comes back
+  const VAR = {
+    hidestores: [['The smell carries', null], ['They can smell it again', 'The storeroom is full again, and the wind is carrying it up the road. The last time it brought trouble to the hatch. Somebody is already looking at the shovel.'], ['Too much in one place', 'Heat is up again. The stores are a beacon. Burying a third of it worked before; nobody likes how much it costs to dig it back up.'], ['The storeroom again', 'Somebody says it out loud this time: if we can smell it from the ladder, so can they. Bury some of it, or keep it close and keep the Gate full.']],
+    buildq: [['One cell is not enough', null], ['Not enough cells', 'More people, same number of cells. The next time two of them start counting at once, one of them waits in the Bunks.'], ['The cells are full', 'There are more of you than the cells were built for. Everyone knows what happens to the one who turns in a room full of sleepers.']],
+  };
+  const cur2 = E.current;
+  E.current = S => {
+    const c = cur2(S);
+    try {
+      const k = S.queue[0] && S.queue[0].k, V = VAR[k];
+      if (c && V) { const n = k === 'hidestores' ? (S.hideN || 1) : (S.bqN || 1), [t, x] = V[(n - 1) % V.length]; c.title = t; if (x) c.text = x + String(c.text).replace(/^[^\n]*/, ''); }
+    } catch (e) { }
+    return c;
+  };
 })();
