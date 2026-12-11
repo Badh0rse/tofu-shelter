@@ -594,3 +594,12 @@ em.gt.tn{background:#6e1f19;color:#fff;animation:gtpulse 1.6s ease-in-out infini
 .rmap .rpin.clu circle{fill:#3d3a35;stroke:#c9c2b4;stroke-width:1.4}
 .rmap .rpin.clu .cn{font:800 8.5px system-ui;fill:#f3ead8;text-anchor:middle;pointer-events:none}
 .rmap svg{min-height:330px}
+/* round 55: names always shown, staggered when crowded; alerts in a strip at the top; map labels and hover link */
+.room.crowd .tag{opacity:1}.room.crowd .tag b{font-size:9.5px}.room.crowd .tag{min-width:38px;padding:0 3px 1px}
+.res.up .tag{bottom:6px}
+.inc{top:30px;transform:translate(-50%,0);font-size:14px;padding:2px 10px;border-width:2px}.inc small{display:inline;margin-left:6px}
+.rmap .rringt{stroke:#000;stroke-width:4px;paint-order:stroke}
+.rmap .rpin.st2 circle{fill:#e0862e}.rmap .rleg i.st2{background:#e0862e}
+.rmap .rleg i{transform:scale(1.4)}
+.rmap .rpin.hl circle{stroke:#fff;stroke-width:2.4}
+[data-site].hl{outline:2px solid #e8a33c;outline-offset:-2px}

@@ -248,7 +248,7 @@
       view: (S, p) => ({ title: `Day ${p.d}. Still here.`, text: 'Word has got around that somebody is holding on down here. Something came of it. Pick one.', art: {}, choices: ['Supply drop: +15 food, +15 water, +4 Med', 'A good person turns up: a seasoned survivor joins', 'Salvage haul: +40 scrap, +40 rounds, +10 fuel'] }),
       pick: (S, p, i, E) => { S.score += 100; if (i === 0) { S.res.food += 15; S.res.water += 15; S.res.meds += 4; } if (i === 1) { if (!E.roomFor(S)) return E.say(S, 'No room', 'There is not a bed or a meal to spare. They go on alone, and nobody watches them leave.'); const x = E.addSurvivor(S, { level: Math.min(8, 2 + Math.floor(p.d / 40)) }); E.say(S, `${x.name} ${x.last} joins you`, `${E.classNameOf(x)}. Level ${x.level}.`, { p: x.sprite }); } if (i === 2) { S.res.scrap += 40; S.res.rounds += 40; S.res.fuel += 10; } },
     },
-    strike: { view: (S, p) => ({ title: p.first ? 'The 11th Hour' : p.name, text: `${p.first ? 'The countdown ran out. Not the 11th Hour itself, only the first pieces of it, breaking off ahead. ' : ''}${p.lines.join(' ') || 'It came down close, and the whole shelter jumped.'}`, art: { s: 1 }, choices: ['Dig out'] }) },
+    strike: { view: (S, p) => ({ title: p.first ? 'The first pieces' : p.name, text: `${p.first ? 'The countdown ran out. Not the 11th Hour itself, only the first pieces of it, breaking off ahead. ' : ''}${p.lines.join(' ') || 'It came down close, and the whole shelter jumped.'}`, art: { s: 1 }, choices: ['Dig out'] }) },
     streak: {
       chance: 1, when: S => S.day > 20,
       view: () => ({ title: 'The sky at night', text: 'A bright line went over, then another. Nobody says the words 11th Hour. Everyone is thinking them.', art: {}, choices: ['Back inside'] }),

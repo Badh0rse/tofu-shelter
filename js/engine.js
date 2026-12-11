@@ -70,7 +70,7 @@
   E.DIFF = {
     easy: { n: 'Easy', yield: .78, raid: 1.6, raidB: 3.0, foe: -1, down: 3, hang: 5, start: 2, score: .6, x: 'More food, smaller raids, the downed usually live.' },
     normal: { n: 'Normal', yield: .68, raid: 2.2, raidB: 3.4, foe: 0, down: 4, hang: 7, start: 1.15, score: 1, x: 'The intended game. Grim, but a careful leader can last the year.' },
-    hard: { n: 'Hard', yield: .58, raid: 2.7, raidB: 4.5, foe: 0, down: 4, hang: 8, start: 1.1, score: 1.5, x: 'Leaner harvests, more raids, and the downed mostly stay down.' },
+    hard: { n: 'Hard', yield: .58, raid: 2.5, raidB: 4.2, foe: 0, down: 4, hang: 8, start: 1.1, score: 1.5, x: 'Leaner harvests, more raids, and the downed mostly stay down.' },
     nightmare: { n: 'Nightmare', yield: .5, raid: 3.0, raidB: 5.0, foe: 0, down: 6, hang: 9, start: .95, score: 2.5, x: 'Fewer supplies, harder raids, and almost nobody gets back up.' },
   };
   E.dif = S => E.DIFF[(S && S.diff) || 'normal'] || E.DIFF.normal;
@@ -810,7 +810,7 @@
   function strikeStep(S) {
     const t = S.day - E.STRIKE_DAY;
     const OMEN = { 300: 'The lines in the sky do not fade by morning now.', 335: 'A flash at noon, far to the west. The ground shook twice.', 355: 'Priests and engineers on the radio are saying the same number.', 364: 'Everyone can see it tonight. Nobody is sleeping.' };
-    if (OMEN[S.day]) say(S, 'The 11th Hour', OMEN[S.day], { s: 1 });
+    if (OMEN[S.day] && S.day < 365) say(S, 'The 11th Hour', OMEN[S.day], { s: 1 });
     if (t >= 0 && t < 90 && S.day % 15 === 0) log(S, 'More of the sky came down in the night. The deep rooms never even shook.', 'bad');
     if (t < 0) return;
     if (Math.random() >= Math.min(.85, .12 + t * .004) && t > 0) return;

@@ -231,8 +231,8 @@
     const q = S.quest, f = q.fight, p = pOf(S, id), t = pOf(S, tid); if (f.acts[id] <= 0 || S.res.meds < 1 || !t.alive) return false;
     f.acts[id]--; S.res.meds -= 1;
     const r = E.rollSkill(p, 'medicine', 5), n = r.succ * (p.cls === 'medic' ? 3 : 2) * (E.has(p, 'First Aid Expert') ? 2 : 1);
-    if (n) { t.hp = Math.min(E.maxHp(t), Math.max(t.hp, 0) + n); delete t.dyingRound; }
-    say(S, n ? `${p.name} treats ${t.name}: +${n} Health.` : `${p.name} fumbles the bandage.`, n ? 'good' : 'bad', { dice: r.dice, dr: 5, crit: r.crit });
+    const up = n && t.hp <= 0; if (n) { t.hp = Math.min(E.maxHp(t), Math.max(t.hp, 0) + n); delete t.dyingRound; }
+    say(S, n ? `${p.name} treats ${t.name}: +${n} Health.${up ? ` ${t.name} is back up.` : ''}` : `${p.name} fumbles the bandage.`, n ? 'good' : 'bad', { dice: r.dice, dr: 5, crit: r.crit });
     return true;
   };
   Q.useItem = (S, id, i) => { // one action, from what this person carried on the quest
@@ -242,8 +242,8 @@
       const t = mates.filter(a => a.hp < E.maxHp(a)).sort((a, b) => a.hp - b.hp)[0]; if (!t) return false;
       const r = E.rollSkill(p, 'medicine', 5, d.lev || 0), n = r.succ * (p.cls === 'medic' ? 3 : 2) * (E.has(p, 'First Aid Expert') ? 2 : 1);
       f.acts[id]--; E.spend(p, i);
-      if (n) { t.hp = Math.min(E.maxHp(t), Math.max(t.hp, 0) + n); delete t.dyingRound; }
-      say(S, n ? `${p.name} treats ${t.name}: +${n} Health.` : `${p.name} fumbles the dressing.`, n ? 'good' : 'bad', { dice: r.dice, dr: 5, crit: r.crit });
+      const up = n && t.hp <= 0; if (n) { t.hp = Math.min(E.maxHp(t), Math.max(t.hp, 0) + n); delete t.dyingRound; }
+      say(S, n ? `${p.name} treats ${t.name}: +${n} Health.${up ? ` ${t.name} is back up.` : ''}` : `${p.name} fumbles the dressing.`, n ? 'good' : 'bad', { dice: r.dice, dr: 5, crit: r.crit });
     } else if (d.use === 'exh') {
       const t = mates.filter(a => a.exh > 0).sort((a, b) => b.exh - a.exh)[0]; if (!t) return false;
       f.acts[id]--; E.spend(p, i); t.exh -= 1; say(S, `${t.name} takes the painkillers and keeps moving.`, 'good');

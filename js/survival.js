@@ -1670,7 +1670,7 @@ Nobody says it out loud. Everybody knows.`, { p: k.sprite }); }
     if (p.w == null) { S.warnI = S.warnI || {}; p.w = (S.warnI[key] = ((S.warnI[key] ?? -1) + 1) % WARN[key].length); }
     const sc = home(S).sort((a, b) => E.pool(b, 'stealth') - E.pool(a, 'stealth'))[0]; p.sc = sc && sc.id;
     v.text = `${WARN[key][p.w]}\n\nYou have the day to get ready.${S.res.rounds < 10 ? ' The rounds box is nearly empty.' : ''}`;
-    if (sc && v.choices.length === 3) v.choices.splice(2, 0, `Send ${sc.name} to scout and set an ambush (Stealth ${Math.max(1, E.pool(sc, 'stealth'))} dice vs DR 7)`);
+    if (sc && !S.stayed && v.choices.length === 3) v.choices.splice(2, 0, `Send ${sc.name} to scout and set an ambush (Stealth ${Math.max(1, E.pool(sc, 'stealth'))} dice vs DR 7)`);
     return v;
   };
   const tp0 = EV.threat.pick;
@@ -5777,7 +5777,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
           if (hi >= 0 && (S.memorial || []).length <= (q.m0 ?? 1e9)) {
             const downed = new Set((q.log || []).slice(hi).map(l => (/^(.+) goes down\.$/.exec(l.t || '') || [])[1]).filter(Boolean));
             const d = q.team.map(id => S.people.find(o => o.id === id)).filter(o => o && o.alive && downed.has(o.name) && !(S.lastHero && S.lastHero.kb === o.name)).sort((a, b) => (a.hp || 0) - (b.hp || 0))[0];
-            if (d) E.kill(S, d, (d.hp || 0) > 0 ? 'Got back up under The Thing in the Ash on the last night, and went down again at the end. This time for good.' : 'Went down under The Thing in the Ash on the last night, and did not get up.');
+            if (d) E.kill(S, d, ((q.log || []).slice(hi).filter(l => l.t === d.name + ' goes down.').length > 1 || (q.log || []).slice(hi).some(l => String(l.t || '').includes(d.name + ' is back up'))) ? 'Got back up under The Thing in the Ash on the last night, and went down again at the end. This time for good.' : 'Went down under The Thing in the Ash on the last night, and did not get up.');
           }
           S.lastHero.dead = [...new Set((S.memorial || []).slice(q.m0 ?? 1e9).filter(m => !m.dog).map(m => m.name.split(' ')[0]))];
         } catch (e) { }
@@ -6463,7 +6463,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
   }
   if (EV.raid) {
     const rv = EV.raid.view;
-    EV.raid.view = (S, p) => { const v = rv(S, p); try { if (p.gateDead) v.text = String(v.text).replace(/(\d+) came\./, `$1 came. ${p.gateDead} fell on the Gate first.`); } catch (e) { } return v; };
+    EV.raid.view = (S, p) => { const v = rv(S, p); try { if (p.gateDead) v.text = String(v.text).replace(/(\d+) came\./, `$1 came. ${p.gateDead} of yours fell on the Gate.`); } catch (e) { } return v; };
   }
 
   // ===== 3. a room fight never ends with nobody breathing
@@ -6568,8 +6568,8 @@ ${k >= 0 ? t.slice(k) : t}`; }
       const v = rv(S, p);
       try {
         if (p.night) {
-          const said = p.night.length ? `${p.gateN ? `${p.gateN} fell on the Gate first. ` : ''}${list(p.night)} did not live to see the morning.` : 'Nobody died.';
-          v.text = String(v.text).replace(/\d+ fell on the Gate first\. /g, '').replace(/(?:[A-Z][^.\n]*? did not live to see the morning\.|Nobody died\.)/, said);
+          const said = p.night.length ? `${p.gateN ? `${p.gateN} of yours fell on the Gate. ` : ''}${list(p.night)} did not live to see the morning.` : 'Nobody died.';
+          v.text = String(v.text).replace(/\d+ of yours fell on the Gate\. /g, '').replace(/(?:[A-Z][^.\n]*? did not live to see the morning\.|Nobody died\.)/, said);
         }
         // diggers come from underneath: the Gate has nothing to show for it
         if (/underneath|dug in|tunnel/i.test(v.text)) v.text = v.text.replace('The Gate is dented in three new places. Somebody painted a tally mark by each one.', 'There is a new hole in the floor of the lowest room. Somebody has already started filling it with rubble.');
@@ -6722,6 +6722,77 @@ ${k >= 0 ? t.slice(k) : t}`; }
     try {
       const k = S.queue[0] && S.queue[0].k, V = VAR[k];
       if (c && V) { const n = k === 'hidestores' ? (S.hideN || 1) : (S.bqN || 1), [t, x] = V[(n - 1) % V.length]; c.title = t; if (x) c.text = x + String(c.text).replace(/^[^\n]*/, ''); }
+    } catch (e) { }
+    return c;
+  };
+})();
+
+// ===== round 55: the dead stop acting, boss names are the Gate's, no runs after the last night, cleaner text
+(() => {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, Q = E && E.Q;
+  if (!E || !EV) return;
+
+  // ===== 1. once someone is dead, the night's status lines about them go away
+  const ACT = n => new RegExp('^' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' (has reached 32 DMD|is at 32 again|snapped into|broke down|is exhausted|is too tired)');
+  const scrub = (S, m0) => {
+    try {
+      const gone = (S.memorial || []).slice(m0).filter(m => !m.dog).map(m => String(m.name).split(' ')[0]);
+      if (!gone.length || !Array.isArray(S.log)) return;
+      const rx = gone.map(ACT);
+      S.log = S.log.filter(l => !rx.some(r => r.test(String(l && l.t || ''))));
+    } catch (e) { }
+  };
+  const ed0 = E.endDay;
+  E.endDay = S => { const m0 = (S.memorial || []).length, r = ed0(S); scrub(S, m0); return r; };
+  if (Q && Q.finish) { const f0 = Q.finish; Q.finish = S => { const m0 = (S.memorial || []).length, r = f0(S); scrub(S, m0); return r; }; }
+
+  // ===== 2. the boss card names only the people the Gate took
+  const RUN0 = /did not come back|on a run|on the road|out there|scaveng|Left behind at|left for|walked out|took the road|mercy/i;
+  const runDeath = why => {
+    why = String(why || ''); if (RUN0.test(why)) return true;
+    const m = /(?:Bled out|Lost|Killed) at (?:the )?([^.,]+)/i.exec(why); if (!m) return false;
+    const D = globalThis.SHELTER_DATA, rooms = Object.values((D && D.ROOMS) || {}).map(d => String(d.name).toLowerCase()), at = m[1].toLowerCase().trim();
+    return !/gate|hatch|watch|entry/.test(at) && !rooms.some(r => at.startsWith(r) || r.startsWith(at));
+  };
+  if (EV.bossafter) {
+    const bv = EV.bossafter.view;
+    EV.bossafter.view = (S, p) => {
+      try {
+        if (p && Array.isArray(p.dead) && p.dead.length && !p.gateOnly) {
+          const recent = (S.memorial || []).filter(m => !m.dog && m.day >= S.day - 3);
+          p.dead = p.dead.filter(n => { const m = recent.filter(x => String(x.name).split(' ')[0] === String(n).split(' ')[0]).pop(); return !(m && runDeath(m.why)); });
+          p.gateOnly = 1;
+        }
+      } catch (e) { }
+      return bv(S, p);
+    };
+  }
+
+  // ===== 3. nobody goes out after the last night, or once you have gone below
+  if (Q && Q.start) {
+    const st0 = Q.start;
+    Q.start = (S, key, ids) => {
+      if (S.lastNight != null || S.stayed) { if (!S.noRunTold || S.noRunTold !== S.day) { S.noRunTold = S.day; E.log(S, S.stayed ? 'Nobody goes up any more. The hatch stays shut.' : 'Nobody is going out tonight. Not now.', 'bad'); } return false; }
+      return st0(S, key, ids);
+    };
+  }
+
+  // ===== 4. text guards on cards
+  const cur0 = E.current;
+  E.current = S => {
+    const c = cur0(S);
+    try {
+      if (!c) return c;
+      if (c.title === 'One cell is not enough' && E.cells && E.cells(S) >= 2) c.title = 'Not enough cells';
+      if (typeof c.text === 'string' && /\d+ years old, from /.test(c.text)) {
+        // the same sentence never twice in one life story
+        const seen = new Set();
+        c.text = c.text.replace(/(^|\s)(Was an? [^.]+\.)/g, (all, sp, s) => { if (seen.has(s)) return ''; seen.add(s); return all; });
+        // a child did not hold an adult job
+        const age = +(/(\d+) years old, from /.exec(c.text) || [])[1];
+        if (age && age < 16) c.text = c.text.replace(/(^|\s)(Worked [^.]+\.|Was an? (?!sixth|seventh|eighth|fifth|fourth|third|kid|child|student|middle|high|girl|boy|scout|paper)[^.]+\.)/gi, (all, sp, s) => /grader|school|scout|student/i.test(s) ? all : '');
+        c.text = c.text.replace(/ {2,}/g, ' ');
+      }
     } catch (e) { }
     return c;
   };
