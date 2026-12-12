@@ -810,7 +810,7 @@
   function strikeStep(S) {
     const t = S.day - E.STRIKE_DAY;
     const OMEN = { 300: 'The lines in the sky do not fade by morning now.', 335: 'A flash at noon, far to the west. The ground shook twice.', 355: 'Priests and engineers on the radio are saying the same number.', 364: 'Everyone can see it tonight. Nobody is sleeping.' };
-    if (OMEN[S.day] && S.day < 365) say(S, 'The 11th Hour', OMEN[S.day], { s: 1 });
+    if (OMEN[S.day] && S.day < 364) say(S, 'The 11th Hour', OMEN[S.day], { s: 1 });
     if (t >= 0 && t < 90 && S.day % 15 === 0) log(S, 'More of the sky came down in the night. The deep rooms never even shook.', 'bad');
     if (t < 0) return;
     if (Math.random() >= Math.min(.85, .12 + t * .004) && t > 0) return;

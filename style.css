@@ -603,3 +603,10 @@ em.gt.tn{background:#6e1f19;color:#fff;animation:gtpulse 1.6s ease-in-out infini
 .rmap .rleg i{transform:scale(1.4)}
 .rmap .rpin.hl circle{stroke:#fff;stroke-width:2.4}
 [data-site].hl{outline:2px solid #e8a33c;outline-offset:-2px}
+/* round 56: alerts sit top-left, clear of Push; Watch it is the main fight button; list dots; hatch label backing */
+.inc{left:8px;top:32px;transform:none;font-size:12.5px;padding:2px 8px;max-width:calc(100% - 110px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.inc small{display:none}
+.watchbig{font-size:15.5px;padding:7px 18px;background:#e8a33c;color:#1a0e04;border:2px solid #000;font-weight:800}
+.sdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:0;border:1px solid #000}.sdot.nv{background:#f3d27a}.sdot.st2{background:#e0862e}.sdot.st1{background:#8fa3ad}.sdot.st0{background:#4d4a44}.sdot.hot{box-shadow:0 0 0 2px #e2483b}
+.rmap .rhome text{paint-order:stroke;stroke:#000;stroke-width:4px}
+.room.lladder .inc{left:44px}
+.site b .sdot{width:11px;height:11px;min-width:11px;font-size:0}

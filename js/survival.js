@@ -4785,7 +4785,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     else if (S.score > b.score) line = `A new best run, ${(S.score - b.score).toLocaleString()} points over the old best of ${b.score.toLocaleString()}.`;
     else {
       let why = '';
-      if (b.sheet) { const w = rows.map(x => [x[0], x[2] - (b.sheet[x[0]] || 0)]).sort((a, z) => a[1] - z[1])[0]; if (w && w[1] < 0) why = ` The biggest gap: ${w[0] === 'Days survived' ? 'people kept alive, day after day' : w[0].toLowerCase()} (${w[1].toLocaleString()}).`; }
+      if (b.sheet) { const w = rows.filter(x => !/below/i.test(x[0])).map(x => [x[0], x[2] - (b.sheet[x[0]] || 0)]).sort((a, z) => a[1] - z[1])[0]; if (w && w[1] < 0) why = ` The biggest gap: ${w[0] === 'Days survived' ? 'people kept alive, day after day' : w[0].toLowerCase()} (${w[1].toLocaleString()}).`; }
       else if (b.day && S.day < b.day) why = ` The biggest gap: ${b.day - S.day} fewer days.`;
       line = `${(b.score - S.score).toLocaleString()} points short of your best (${b.score.toLocaleString()}, ${b.day} days).${why}`;
     }
@@ -6507,7 +6507,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const cur = E.current;
   E.current = S => {
     const v = cur(S);
-    try { if (v && v.text) v.text = String(v.text).replace(/the ([A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)*) and the \1\b/g, 'both $1s').replace(/the ([A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)*), the \1\b/g, 'the $1s'); } catch (e) { }
+    try { if (v && v.text) v.text = String(v.text).replace(/the ([A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)*) and the \1\b(?! (?:is|was|has|keeps|needs|will|are)\b)/g, 'both $1s').replace(/the ([A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)*), the \1\b/g, 'the $1s'); } catch (e) { }
     return v;
   };
 })();
@@ -6666,7 +6666,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS;
   const list = a => a.length <= 1 ? (a[0] || '') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`;
   const LOCK = ' (the law says the hatch stays shut)';
-  const REAL = /^(Let (him|her|them|both|all \d+|the \w+) in\b|Let both in|Take (him|her|them) in\b|Take them both$|Take two, turn the rest away|Check (his|her|their) teeth, then let|Bring them home$|Open the hatch$|Tell them to come$)/i;
+  const REAL = /^(Take only the one|Take the boy|Take the girl|Take the one with|Accept her terms|Accept his terms|Let (him|her|them|both|all \d+|the \w+) in\b|Let both in|Take (him|her|them) in\b|Take them both$|Take two, turn the rest away|Check (his|her|their) teeth, then let|Bring them home$|Open the hatch$|Tell them to come$)/i;
 
   const cur = E.current;
   E.current = S => {
@@ -6796,4 +6796,60 @@ ${k >= 0 ? t.slice(k) : t}`; }
     } catch (e) { }
     return c;
   };
+})();
+
+// ===== round 56: death settles everything, hard end-of-year rules, the sealed hatch stays quiet
+(() => {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS, Q = E && E.Q;
+  if (!E || !EV) return;
+  const esc = n => String(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const KEEP = /body|passing|loss|memorial|note|raid|kept|gone|succession|appoint|grave|funeral|lastnight|bossafter|strike|q_|crime|wake/;
+  const deadFirst = S => (S.memorial || []).filter(m => !m.dog && m.day >= (S.day || 0) - 2).map(m => String(m.name).split(' ')[0]);
+  // the dead get no status lines, whenever they were written
+  const scrub = S => {
+    try {
+      const gone = deadFirst(S); if (!gone.length || !Array.isArray(S.log)) return;
+      const alive = new Set(S.people.filter(p => p.alive).map(p => p.name.split(' ')[0]));
+      const rx = gone.filter(n => !alive.has(n)).map(n => new RegExp('^' + esc(n) + ' (has reached 32 DMD|is at 32 again|snapped into|broke down|is exhausted|is too tired)'));
+      if (rx.length) S.log = S.log.filter(l => !rx.some(r => r.test(String(l && l.t || ''))));
+    } catch (e) { }
+  };
+  const cur0 = E.current;
+  E.current = S => {
+    try {
+      scrub(S);
+      // cards about a living person's condition go away when that person is dead
+      for (let g = 0; g < 8 && S.queue && S.queue.length > 1; g++) {
+        const q = S.queue[0], id = q && q.p && (q.p.id ?? q.p.pid);
+        if (q && id != null && !KEEP.test(q.k) && S.people.some(o => o.id === id && !o.alive) && !S.people.some(o => o.id === id && o.alive)) S.queue.shift(); else break;
+      }
+    } catch (e) { }
+    const c = cur0(S);
+    try {
+      if (c && typeof c.text === 'string') {
+        if (/You made it\. 0 of you/.test(c.text)) c.text = 'The radio talked to an empty shelter for a while. "Hello? Is anybody there? You did so well." Nobody answered.';
+        c.text = c.text.replace(/in about 999 days/g, 'any day now');
+        if (/The watch handled it\./.test(c.text) && /did not live to see the morning/.test(c.text)) c.text = c.text.replace('The watch handled it.', 'The watch drove them off, but not for free.');
+      }
+      if (c && S.qoff && c.title === 'A voice on the radio' && !/Q\.U\.E\.S\.T|her voice|calm and kind/.test(c.text || '')) c.title = 'Someone on the Radio Room set';
+    } catch (e) { }
+    return c;
+  };
+  // no new runs on the last day, after the last night, or below
+  if (E.startRun) { const sr0 = E.startRun; E.startRun = (S, ...a) => ((S.lastNight != null || S.stayed || S.day >= 364) ? false : sr0(S, ...a)); }
+  // while sealed: one line instead of the same rescue card over and over
+  const ed0 = E.endDay;
+  E.endDay = S => {
+    const r = ed0(S);
+    try {
+      scrub(S);
+      if (E.lawOn && E.lawOn(S, 'sealed') && S.queue) {
+        const n = S.queue.filter(q => q.k === 'found_survivors').length;
+        if (n && S.fsSealTold) { S.queue = S.queue.filter(q => q.k !== 'found_survivors'); E.log(S, 'The team walked past someone on the road who waved at them. The law says the hatch stays shut.', 'bad'); }
+        if (n) S.fsSealTold = 1;
+      }
+    } catch (e) { }
+    return r;
+  };
+  if (Q && Q.finish) { const f0 = Q.finish; Q.finish = S => { const r = f0(S); scrub(S); return r; }; }
 })();

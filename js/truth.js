@@ -55,7 +55,7 @@
       if (i === 0) { t.told = true; S.order = Math.max(0, (S.order ?? 55) - 15); home.forEach(o => { const s = E.psy(o); if (s.a <= 4 || s.n >= 7) E.addStress(S, o, 3); }); a.trust -= 1; E.say(S, 'Everyone knows', 'Half the room wanted to smash the radio. The other half pointed out she is the only one still trying to help. Nobody slept. Somebody spat on the Wall where the dead are, and then cried.'); }
       if (i === 1) { const L = E.leader && E.leader(S); if (L) E.addStress(S, L, 3); if (Math.random() < .4) S.truthLeak = S.day + 20 + Math.floor(Math.random() * 30); E.say(S, 'A secret', 'You burned the notes. The few who know will carry it. Secrets like this do not usually stay buried.'); }
       if (i === 2) S.queue.unshift({ k: 'truth_q', p: {} });
-      if (i === 3) { t.off = true; a.mercy = 0; S.qoff = true; home.forEach(o => E.addStress(S, o, 1)); E.say(S, 'Silence', 'You pulled the radio apart and burned the circuit boards. For the first time in eleven years nobody is counting for you. It is very quiet. Somebody asks what happens on Day 365 now. Nobody answers.'); }
+      if (i === 3) { t.off = true; a.mercy = 0; S.qoff = true; home.forEach(o => E.addStress(S, o, 1)); E.say(S, 'Silence', 'You pulled her set apart and burned the circuit boards. The Radio Room still picks up people; it will never pick up her. For the first time in eleven years nobody is counting for you. It is very quiet. Somebody asks what happens on Day 365 now. Nobody answers.'); }
     },
   };
   EV.truth_q = {
