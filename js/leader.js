@@ -37,7 +37,7 @@
     if (S.order === undefined) S.order = 55;
     S.laws = S.laws || [];
     const L = leader(S), h = E.humans(S).filter(p => !p.away);
-    if (S.leader && !L && !S.queue.some(q => q.k === 'succession')) { const was = S.people.find(x => x.id === S.leader); S.leader = null; S.laws = []; S.order = clamp(S.order - 10, 0, 100); if (h.length) S.queue.push({ k: 'succession', p: { was: was ? was.name : 'The leader' } }); }
+    if (S.leader && !L && !S.queue.some(q => q.k === 'succession')) { const was = S.people.find(x => x.id === S.leader); S.leader = null; S.laws = (S.laws || []).filter(k => k === 'sealed'); S.order = clamp(S.order - 10, 0, 100); if (h.length) S.queue.push({ k: 'succession', p: { was: was ? was.name : 'The leader' } }); }
     if (!S.leader && !S.noLeader && S.day >= 1 && h.length >= 2 && !S.queue.some(q => q.k === 'appoint' || q.k === 'succession')) S.queue.push({ k: 'appoint', p: {} });
     let d = 0;
     const target = L ? clamp(40 + voice(L) * 5, 30, 85) : 35;
@@ -90,8 +90,8 @@ The law on the table: ${l.n}. ${l.d}`, art: L ? { p: L.sprite } : {}, choices: [
     view: (S, p) => { const L = leader(S), c = p.c ? person(S, p.c) : candidates(S)[0]; if (c) p.c = c.id; return { title: `${c ? c.name : 'Someone'} wants to lead`, text: `${c ? c.name : 'Someone'} says ${L ? L.name : 'the leader'} is going to get everyone killed, and enough people agree. They want it settled tonight.`, art: c ? { p: c.sprite } : {}, choices: [`${L ? L.name : 'The leader'} steps aside`, `Face them down (${E.skillName(best(L || c))} against ${E.skillName(best(c || L))})`, `Exile ${c ? c.name : 'them'} tonight`] }; },
     pick: (S, p, i) => {
       const L = leader(S), c = person(S, p.c); if (!L || !c || !c.alive) return;
-      if (i === 0) { S.laws = []; E.setLeader(S, c); S.order = 50; E.say(S, `${c.name} leads now`, `${L.name} handed over the keys without a word. ${c.name}'s first act was to throw out every law ${L.name} made.`, { p: c.sprite }); }
-      if (i === 1) { const a = E.rollSkill(L, best(L), 6).succ, b = E.rollSkill(c, best(c), 6).succ; if (a >= b) { S.order = clamp(S.order + 20, 0, 100); E.kill(S, c, 'Exiled after challenging the leader, and lost.'); E.say(S, `${L.name} held on`, `${L.name} won the room. ${c.name} was walked to the hatch at dawn.`, { p: L.sprite }); } else { S.laws = []; E.kill(S, L, 'Killed the night the shelter chose someone else.'); E.setLeader(S, c); S.order = 40; E.say(S, 'A new leader', `${L.name} lost the room, and then lost a lot more than that. ${c.name} leads now. Nobody talks about how.`, { p: c.sprite }); } }
+      if (i === 0) { S.laws = (S.laws || []).filter(k => k === 'sealed'); E.setLeader(S, c); S.order = 50; E.say(S, `${c.name} leads now`, `${L.name} handed over the keys without a word. ${c.name}'s first act was to throw out every law ${L.name} made.`, { p: c.sprite }); }
+      if (i === 1) { const a = E.rollSkill(L, best(L), 6).succ, b = E.rollSkill(c, best(c), 6).succ; if (a >= b) { S.order = clamp(S.order + 20, 0, 100); E.kill(S, c, 'Exiled after challenging the leader, and lost.'); E.say(S, `${L.name} held on`, `${L.name} won the room. ${c.name} was walked to the hatch at dawn.`, { p: L.sprite }); } else { S.laws = (S.laws || []).filter(k => k === 'sealed'); E.kill(S, L, 'Killed the night the shelter chose someone else.'); E.setLeader(S, c); S.order = 40; E.say(S, 'A new leader', `${L.name} lost the room, and then lost a lot more than that. ${c.name} leads now. Nobody talks about how.`, { p: c.sprite }); } }
       if (i === 2) { E.kill(S, c, 'Exiled for speaking against the leader.'); S.order = clamp(S.order - 8, 0, 100); E.humans(S).forEach(o => E.addStress(S, o, 2)); }
     },
   };

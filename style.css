@@ -610,3 +610,8 @@ em.gt.tn{background:#6e1f19;color:#fff;animation:gtpulse 1.6s ease-in-out infini
 .rmap .rhome text{paint-order:stroke;stroke:#000;stroke-width:4px}
 .room.lladder .inc{left:44px}
 .site b .sdot{width:11px;height:11px;min-width:11px;font-size:0}
+/* round 57: alerts centred below the Push row so doors never clip them; Watch it big and amber; taller map; badges as dark chips */
+.inc,.room.lladder .inc{left:50%;top:64px;transform:translateX(-50%);max-width:64%}
+.btn.a1.watchbig{display:block;width:100%;box-sizing:border-box;text-align:center;background:#e8a33c !important;color:#1a0e04 !important;border:2px solid #000;font-size:17px;font-weight:900;padding:9px 18px;margin:4px 0 6px !important}
+.rmap svg{min-height:470px}
+.rmap .rpin.clu circle{fill:#15110d;stroke:#e8a33c;stroke-width:1.6}.rmap .rpin.clu .cn{fill:#ffc35a}

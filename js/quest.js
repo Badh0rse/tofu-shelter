@@ -130,7 +130,7 @@
     if (f.stress) up(S).forEach(p => E.addStress(S, p, f.stress));
     if (f.hurt) { const p = E.pick(up(S)); if (p) { p.hp -= f.hurt; say(S, `${p.name} is hurt. -${f.hurt} Health.`, 'bad'); if (p.hp <= 0) p.hp = 1; } }
     if (f.dmd) up(S).forEach(p => { const t = E.expose(S, p, f.dmd, 6, 'black water', null); if (t) say(S, `${p.name} takes ${t} DMD.`, 'dmd'); });
-    if (f.people && (!repeat(S) || Math.random() < .5)) { for (let i = 0; i < f.people && E.roomFor(S); i++) { const x = E.addSurvivor(S, { level: Math.max(1, level(S, Q.def(S.quest)) - 1) }); say(S, `${x.name} ${x.last} comes home with you.`, 'good'); S.quest.rep.joined = (S.quest.rep.joined || []).concat(x.name); } }
+    if (f.people && !(E.lawOn && E.lawOn(S, 'sealed')) && (!repeat(S) || Math.random() < .5)) { for (let i = 0; i < f.people && E.roomFor(S); i++) { const x = E.addSurvivor(S, { level: Math.max(1, level(S, Q.def(S.quest)) - 1) }); say(S, `${x.name} ${x.last} comes home with you.`, 'good'); S.quest.rep.joined = (S.quest.rep.joined || []).concat(x.name); } }
   }
   function lootStage(S, st) {
     const q = S.quest, lines = [];

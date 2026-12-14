@@ -5334,7 +5334,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
   };
   if (E.END && E.END.stay) {
     const sx = E.END.stay.x;
-    E.END.stay.x = S => { let t = sx(S); if (S.lastOut && OUT[S.lastOut]) t = t.replace('and something in the ash has started to dig toward you.', OUT[S.lastOut].end); if (S.deep) t += ` The deep shelter you dug in the last months held ${S.deep >= 3 ? 'all the way down' : 'where it mattered'}.`; return t; };
+    E.END.stay.x = S => { let t = sx(S); if (S.lastOut && OUT[S.lastOut]) t = t.replace('and something in the ash has started to dig toward you.', OUT[S.lastOut].end); if (S.deep) t += S.lastOut === 'in' ? ` The deep shelter you dug in the last months kept the sky out. It could not keep the Thing out.` : ` The deep shelter you dug in the last months held ${S.deep >= 3 ? 'all the way down' : 'where it mattered'}.`; return t; };
   }
   const lastCard = E.lastCard = S => {
     const L = S.lastPend; S.lastPend = null;
@@ -6666,7 +6666,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS;
   const list = a => a.length <= 1 ? (a[0] || '') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`;
   const LOCK = ' (the law says the hatch stays shut)';
-  const REAL = /^(Take only the one|Take the boy|Take the girl|Take the one with|Accept her terms|Accept his terms|Let (him|her|them|both|all \d+|the \w+) in\b|Let both in|Take (him|her|them) in\b|Take them both$|Take two, turn the rest away|Check (his|her|their) teeth, then let|Bring them home$|Open the hatch$|Tell them to come$)/i;
+  const REAL = /^(A good person turns up|Cut the prisoner loose|Take only the one|Take the boy|Take the girl|Take the one with|Accept her terms|Accept his terms|Let (him|her|them|both|all \d+|the \w+) in\b|Let both in|Take (him|her|them) in\b|Take them both$|Take two, turn the rest away|Check (his|her|their) teeth, then let|Bring them home$|Open the hatch$|Tell them to come$)/i;
 
   const cur = E.current;
   E.current = S => {
@@ -6852,4 +6852,51 @@ ${k >= 0 ? t.slice(k) : t}`; }
     return r;
   };
   if (Q && Q.finish) { const f0 = Q.finish; Q.finish = S => { const r = f0(S); scrub(S); return r; }; }
+})();
+
+// ===== round 57: deaths settle the same night, the rescue card rests, the last week stays quiet
+(() => {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS;
+  if (!E || !EV) return;
+  const esc = n => String(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const DEATH = /is gone|did not|died|Lost|Killed|bled|Bled|buried|body|grave|wall|for good|never/;
+  const scrub = S => {
+    try {
+      if (!Array.isArray(S.log)) return;
+      const alive = new Set(S.people.filter(p => p.alive).map(p => p.name.split(' ')[0]));
+      const gone = (S.memorial || []).filter(m => !m.dog && m.day >= (S.day || 0) - 1).map(m => String(m.name).split(' ')[0]).filter(n => !alive.has(n));
+      if (!gone.length) return;
+      const rx = gone.map(n => new RegExp('^' + esc(n) + '(:| )'));
+      S.log = S.log.filter(l => { const t = String(l && l.t || ''); return !rx.some(r => r.test(t)) || DEATH.test(t); });
+    } catch (e) { }
+  };
+  const ed0 = E.endDay;
+  E.endDay = S => {
+    const r = ed0(S);
+    try {
+      scrub(S);
+      // the rescue card rests for two weeks after it shows
+      if (S.queue && S.lastFS != null && S.day - S.lastFS < 14 && S.queue.some(q => q.k === 'found_survivors')) {
+        S.queue = S.queue.filter(q => q.k !== 'found_survivors');
+        if (!(E.lawOn && E.lawOn(S, 'sealed'))) E.log(S, 'The team passed a few people on the road. Nobody asked to come along.', '');
+      }
+    } catch (e) { }
+    return r;
+  };
+  const cur0 = E.current;
+  E.current = S => {
+    try {
+      scrub(S);
+      // nobody falls ill on the last day
+      if (S.day >= 365 && S.queue && S.queue.length > 1 && S.queue[0] && S.queue[0].k === 'sick') S.queue.shift();
+    } catch (e) { }
+    const c = cur0(S);
+    try {
+      if (c && S.queue[0] && S.queue[0].k === 'found_survivors' && S.lastFS !== S.day) S.lastFS = S.day;
+      if (c && typeof c.text === 'string' && (S.stayed || S.qoff)) c.text = c.text.replace('For once, Q.U.E.S.T. did not say anything.', 'There was nothing on it but rain.');
+    } catch (e) { }
+    return c;
+  };
+  // the last runs go out two days before the end, so nobody is still out on the last night
+  if (E.startRun) { const sr0 = E.startRun; E.startRun = (S, ...a) => (S.day >= 362 ? false : sr0(S, ...a)); }
 })();
