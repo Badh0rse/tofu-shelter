@@ -650,7 +650,7 @@
     const log = p.asked.map(k => `${ANS[k].q}\n${p.ans[k]}`).join('\n\n');
     if (p.step === 0) {
       const left = Object.keys(ANS).filter(k => !p.asked.includes(k));
-      const head = p.asked.length ? knock : `${knock}\n\n${w ? `${w.name} is on the porthole.` : 'Nobody is on the Gate to read them, so you will have to judge for yourself.'} You have time for two questions before the rain gets to whoever is standing out there.`;
+      const head = p.asked.length ? knock : `${knock}\n\n${w ? `${w.name} is on the porthole.` : 'Nobody is on the Gate to read them, so you will have to judge for yourself.'} You have time for one question before the rain gets to whoever is standing out there. Make it count.`;
       return { title: 'Someone at the hatch', text: `${head}${log ? `\n\n${log}` : ''}`, art: { p: x.sprite }, choices: left.map(k => `Ask: ${ANS[k].q}`).concat(['Enough talk. Bring them to the checkpoint']) };
     }
     const med = !m ? 'Nobody is free to check them over.' : p.med >= 1 ? (p.mimic ? `${m.name} presses two fingers to ${his(x)} neck and goes pale. "There's no pulse. There's no pulse and it's talking."` : p.hiddenDmd ? `${m.name} checks eyes and gums${cp ? ' under the Checkpoint lamp' : ''}: the black is already in ${him(x)}. Not far along, but it's there.` : `${m.name} checks eyes, gums and both arms${cp ? ' under the Checkpoint lamp' : ''}: clean. No rain in ${him(x)}.`) : `${m.name} checks ${him(x)} over and finds nothing, but it was a rushed look in bad light.`;
@@ -667,7 +667,7 @@
     if (p.step === 0) {
       const left = Object.keys(ANS).filter(k => !p.asked.includes(k));
       if (i < left.length) { const k = left[i]; p.ans[k] = ANS[k].a(S, p, x, w); p.asked.push(k); if (k === 'who' && !p.mimic) p.outDone = x.out[0]; }
-      if (i >= left.length || p.asked.length >= 2) p.step = 1;
+      if (i >= left.length || p.asked.length >= 1) p.step = 1;
       S.queue.unshift({ k: 'gatecomer', p });
       return;
     }
@@ -7177,9 +7177,9 @@ ${k >= 0 ? t.slice(k) : t}`; }
     view: S => ({ title: 'One week left', text: 'Seven days. Everyone is counting now, out loud, at breakfast. Somebody suggests opening the last good crates and eating like people again. Somebody else says: keep it, and whoever stands the last watch goes up there fed.', art: {}, choices: [`${S.res.food < 20 ? '~' : ''}Open the last crates for a feast (20 food; everyone's stress drops)`, 'Ration to the very end (the last watch gets a better chance)'] }),
     pick: (S, p, i) => { S.lw = S.lw || {}; if (i === 0 && S.res.food >= 20) { S.res.food -= 20; home(S).forEach(o => { o.stress = Math.max(0, (o.stress || 0) - 2); }); S.lw.feast = 1; return E.log(S, 'The feast went on until the generator dimmed. Somebody found a guitar.', 'good'); } S.lw.feast = 0; E.log(S, 'Rations to the end. Nobody argued.', ''); },
   };
-  const watchP = (S, x) => { let c = .25 + .045 * Math.max(E.pool(x, 'melee'), E.pool(x, 'ranged')) - .025 * Math.max(0, (x.stress || 0) - 2); if (E.maxHp && x.hp < E.maxHp(x) * .6) c -= .15; if (S.lw && S.lw.feast === 0) c += .15; return Math.max(.15, Math.min(.85, c)); };
+  const watchP = (S, x) => { let c = .1 + .065 * Math.max(E.pool(x, 'melee'), E.pool(x, 'ranged')) - .025 * Math.max(0, (x.stress || 0) - 2); if (E.maxHp && x.hp < E.maxHp(x) * .6) c -= .15; if (S.lw && S.lw.feast === 0) c += .15; return Math.max(.15, Math.min(.85, c)); };
   EV.lw_watch = {
-    view: (S, p) => { if (!p.ids) p.ids = best(S, 'melee').slice(0, 3).map(o => o.id); const odds = x => Math.round(10 * watchP(S, x)); const xs = p.ids.map(id => S.people.find(o => o.id === id)).filter(Boolean); return { title: 'Who stands the last watch?', text: 'Four nights left. Somebody has to be at the Gate when it ends, whatever it is. Everyone looks at the same few people.', art: {}, choices: xs.length ? xs.map(x => `${x.name} (about ${odds(x)} in 10 to hold it alone)`) : ['Everyone takes a turn'] }; },
+    view: (S, p) => { if (!p.ids) { const b = best(S, 'melee'); p.ids = [b[0], b[Math.floor(b.length / 2)], b[b.length - 1]].filter((o, i, a) => o && a.indexOf(o) === i).map(o => o.id); } const odds = x => Math.round(10 * watchP(S, x)); const xs = p.ids.map(id => S.people.find(o => o.id === id)).filter(Boolean); return { title: 'Who stands the last watch?', text: 'Four nights left. Somebody has to be at the Gate when it ends, whatever it is. Everyone looks at the same few people.', art: {}, choices: xs.length ? xs.map(x => `${x.name} (about ${odds(x)} in 10 to hold it alone)`) : ['Everyone takes a turn'] }; },
     pick: (S, p, i) => { S.lw = S.lw || {}; const x = S.people.find(o => o.id === (p.ids || [])[i]); if (x) { S.lw.watch = x.name; x.stress = Math.max(0, (x.stress || 0) - 1); E.log(S, `${x.name} will stand the last watch.`, 'good'); } else S.lw.watch = ''; },
   };
   EV.lw_night = {
@@ -7194,7 +7194,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
   };
   const lwLines = S => {
     const L = [], w = S.lw || {};
-    if (w.feast === 1) L.push('A week before the end, they ate the last good food together, and nobody regretted it.'); else if (w.feast === 0) L.push('They rationed to the very end, and there was food left for whatever came next.');
+    if (w.feast === 1) L.push(((S.memorial || []).length > E.humans(S).length ? 'A week before the end, the few who were left ate the last good food together, at a table built for many more.' : 'A week before the end, they ate the last good food together, and nobody regretted it.')); else if (w.feast === 0) L.push('They rationed to the very end, and there was food left for whatever came next.');
     if (w.died) L.push(`${w.died} stood the last watch, and is the last name on the Wall.`); else if (w.watch) L.push(`${w.watch} stood the last watch.`);
     (S.goalsWon || []).forEach(k => { const g = GOALS.find(x => x.k === k); if (g) L.push(g.end); });
     (S.goalsLost || []).forEach(k => { const g = GOALS.find(x => x.k === k); if (g) L.push(`They tried for ${g.t.split(':')[0].toLowerCase()} once, and fell short. Somebody still has the chalk.`); });
@@ -7389,4 +7389,34 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const dc = E.decide; E.decide = (S, i) => { S2 = S; const r = dc(S, i); try { sweep(S); } catch (e) { } return r; };
   if (E.Q && E.Q.back) { const qb = E.Q.back; E.Q.back = S => { S2 = S; const r = qb(S); try { sweep(S); } catch (e) { } return r; }; }
   if (E.Q && E.Q.startRaid) { const sr = E.Q.startRaid; E.Q.startRaid = (S, ...a) => { S2 = S; return sr(S, ...a); }; }
+})();
+
+// ===== round 64: a new dog is one log line after the choice, and running dry is one warning, not seven
+(() => {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS; if (!E || !EV) return;
+  const first = t => { const s = String(t || '').replace(/\s+/g, ' ').trim(); const m = s.match(/^.{20,170}?[.!?](\s|$)/); return m ? m[0].trim() : s.slice(0, 170); };
+  const DOGIN = ['{n}, a {b}, came home with you and went straight for the warmest spot by the stove.', '{n}, a {b}, came down the ladder like it had always lived here.', '{n}, a {b}, ate a whole bowl, then checked every bunk twice.', '{n}, a {b}, would not stop shaking for an hour. Then it fell asleep on somebody\'s boots.', '{n}, a {b}, growled at the Gate all night. Good dog.'];
+  const sweep = S => {
+    if (!S || !S.queue || !S.queue.length) return;
+    const keep = []; let n = 0;
+    for (const q of S.queue) {
+      const t = q && q.k === 'note' && q.p ? String(q.p.title || '') : '';
+      const m = t.match(/^A dog: (.+)$/);
+      if (m) { const b = (String(q.p.text || '').match(/, an? ([^,]+), came home/) || [])[1] || 'mutt'; S.dogLine = ((S.dogLine ?? -1) + 1) % DOGIN.length; E.log(S, DOGIN[S.dogLine].replace('{n}', m[1]).replace('{b}', b), 'good'); n++; continue; }
+      if (t && S.queue.some(z => z !== q && z.k === 'note' && z.p && z.p.title === `A dog: ${t}`)) { E.log(S, first(q.p.text), 'good'); n++; continue; }
+      if (t && (S.dogNames || []).includes(t) && /^Somebody named it/.test(String(q.p.text || ''))) { E.log(S, first(q.p.text), 'good'); n++; continue; }
+      if (q && q.k === 'storewarn') {
+        S.warnD = (S.warnD || []).filter(d => S.day - d < 7);
+        if (S.warnMute && S.day < S.warnMute) { try { const c = EV.storewarn.view(S, q.p, E); E.log(S, `${c.title}.`, 'bad'); } catch (e) { } n++; continue; }
+        S.warnD.push(S.day);
+        if (S.warnD.length >= 3) { S.warnMute = S.day + 5; S.warnD = []; }
+      }
+      keep.push(q);
+    }
+    if (n) S.queue = keep;
+  };
+  // remember dog names so the naming card can be found
+  const nd = E.newDog; if (nd) E.newDog = (S, o) => { const d = nd(S, o); try { S.dogNames = (S.dogNames || []).concat([d.name]); } catch (e) { } return d; };
+  const ed = E.endDay; E.endDay = S => { const r = ed(S); try { sweep(S); } catch (e) { } return r; };
+  const dc = E.decide; E.decide = (S, i) => { const r = dc(S, i); try { sweep(S); } catch (e) { } return r; };
 })();
