@@ -121,7 +121,7 @@
     if (k === 'crime_accuse') return Math.floor(Math.random() * Math.max(1, c.choices.length - 1));
     if (k === 'crime_minv' || k === 'crime_tclue' || k === 'crime_again') { const cc = k === 'crime_tclue' ? S.thiefArc : S.murder; const n = cc ? cc.sus.filter(id => S.people.some(o => o.id === id && o.alive)).length : 9; return n <= 2 ? c.choices.length - 1 : 0; }
     if (k === 'girlroad') { const o = S.queue[0].p.opt || []; let bi = 0, bv = -99; o.forEach((x, i) => { const w = S.people.find(q => q.id === x[1]); const v = w ? E.pool(w, x[2]) + x[4] - x[3] : -99; if (v > bv) { bv = v; bi = i; } }); return bi; }
-    if (k === 'threat') return S.queue[0].p.human && S.res.food > 80 ? 1 : 0;
+    if (k === 'threat') { const ch = c.choices || [], f = re => ch.findIndex(t => re.test(t) && !/^~/.test(t)), p = S.queue[0].p; let j = -1; if (p.human && S.res.food > 80) j = f(/payment/); else if (/^Machines/.test(c.title || '')) j = f(/^Lights out/); else if (!p.human && S.res.scrap >= 20) j = f(/^Barricade the Gate/); return j >= 0 ? j : 0; }
     if (k === 'gatecomer') { const p = S.queue[0].p; if (p.step === 0) return 0; const bad = (p.look >= 1 && p.mimic) || (p.med >= 1 && (p.mimic || p.hiddenDmd)); const ix = t => (p.opts || []).findIndex(o => o[0] === t); return bad ? (ix('iso') >= 0 && !p.mimic ? ix('iso') : ix('away')) : ix('in') >= 0 ? ix('in') : ix('away'); }
     if (k === 'signal' || k === 'gatecomer' || k === 'found_survivors') return E.humans(S).length < E.bedsOf(S) ? 0 : 1;
     if (k === 'quest') return 1;

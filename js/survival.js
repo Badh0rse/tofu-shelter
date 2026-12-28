@@ -583,7 +583,7 @@
     scavenger: ['I find things. Locked places, back rooms. I know where people hid stuff.', 'Eight months on the road alone. I know every gas station for forty miles.'],
     shepherd: ['I kept animals. Goats, chickens. They kept me sane.', 'Farmer\'s kid. I can grow things in a bucket of mud if I have to.'],
   };
-  const FROM = ['A shelter under the high school. The pumps failed and the water came in.', 'The highway. We had a car until we didn\'t.', 'An apartment on the ninth floor. I watched the street for a month before I came down.', 'A church basement. There were twelve of us. Now there\'s me.', 'The hospital, before it went bad. I left the night the lights went out.', 'Nowhere. I keep walking. I heard the hum of your generator from the road.'];
+  const FROM = ['A shelter under the high school. The pumps failed and the water came in.', 'The highway. We had a car until we didn\'t.', 'An apartment on the ninth floor. I watched the street for a month before I came down.', 'A church basement. There were twelve of us. Now there\'s me.', 'The hospital, before it went bad. I left the night the lights went out.', 'Nowhere. I keep walking. I heard the hum of your generator from the road.', 'A school bus. Eleven of us lived in it for a month. The engine still worked, until the fuel didn\'t.', 'The water treatment plant. We thought clean water would save us. It drew everything to us instead.', 'A grain silo outside town. You learn to sleep standing up.', 'The zoo. Don\'t ask. Please don\'t ask.', 'A cruise terminal down by the docks. The ships never came back for us.', 'My sister\'s house. I buried her in the garden on Tuesday. I think it was Tuesday.', 'The radio station on the hill. We kept broadcasting until the battery died. Did you hear us?', 'A prison. I was a guard. Mostly I was a guard.', 'A car park under the mall. Level minus four. It never stopped dripping.', 'The airport. Planes on the runway, doors open, nobody in them.'];
   const OUT = [['raid', 'Raiders on the north road, two days behind me. They saw me come this way. I\'m sorry.'], ['site', 'There\'s a pharmacy nobody\'s touched. The shutter\'s welded, but the back wall is soft.'], ['none', 'Nobody. I haven\'t seen a living face in nineteen days. You\'re the first.'], ['none', 'A dog\'s been following me for a week. Skinny thing. Gone now, I think.'], ['none', 'Folks at a place called Hollow Creek. They turned me away. Said they were full.'], ["raid", "A truck with no lights, going slow, checking hatches. They had a list. I think your road was on it."], ["raid", "Men in hunting orange at the gas station. They asked me if I knew where people were hiding. I said no. I think they followed me anyway."], ["site", "The school on the hill. Gym is full of cots and canned food. Everyone who was in it left in a hurry."], ["site", "A delivery van on its side in the creek. Still sealed. I couldn't carry anything else."], ["site", "The vet clinic on Ash Street. Nobody thinks to loot a vet. Antibiotics are antibiotics."], ["none", "My brother. Somewhere. He went for water on the second day."], ["none", "A woman singing in the church tower every night at nine. I never went to find out who."], ["none", "Nobody. Then a kid in a yellow coat, far away. I didn't wait to see more."], ["none", "A man on a bicycle with a radio strapped to the handlebars, playing music, smiling. Going the other way."], ["none", "There were six of us when we started. Ask me about the other five tomorrow."], ["none", "Somebody is painting arrows on the walls in town. They all point here. I thought you knew."], ["none", "Soldiers, two weeks ago. Then gunfire. Then nothing."], ["none", "A family in a camper by the reservoir. They have a dog and a shotgun and they share neither."]];
   const BAG = [['food', 'a sack with', 'cans of food'], ['water', 'a jug with', 'water'], ['meds', 'a first aid tin with', 'Med supplies'], ['rounds', 'a box of', 'rounds'], ['scrap', 'a tool roll worth', 'scrap']];
   const she = x => GP()[x.sprite] === 'she';
@@ -6972,4 +6972,213 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const E = globalThis.ShelterEngine; if (!E || !E.current) return;
   const cur0 = E.current;
   E.current = S => { let c = cur0(S); for (let g = 0; !c && S.queue && S.queue.length && g < 6; g++) { S.queue.shift(); c = cur0(S); } return c; };
+})();
+
+// ===== round 59: fun pass from the harsh critics
+// 1. cards with nothing to choose become one line in the log  2. the weekly perk card is a real pick for one person
+// 3. raids: each kind has a weak spot, the doubled watch tires, the payment always works but costs more each time
+// 4. the Toll Gang shows its next price, and refusing brings them tonight  5. a warning after five days with no rounds
+// 6. a goal for the year, picked on day 150  7. the last week has a card every few days, and the ending names them
+(() => {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS; if (!E || !EV) return;
+  const home = S => E.home(S), pick = a => a[Math.floor(Math.random() * a.length)];
+  const first = t => { const s = String(t || '').replace(/\s+/g, ' ').trim(); const m = s.match(/^.{20,170}?[.!?](\s|$)/); return m ? m[0].trim() : s.slice(0, 170); };
+  let S1 = null;
+
+  // ---------- 1. quiet cards
+  const QUIET_NOTE = /^(The payment|The porthole closes|Silence|It passed|Paid|New face)$/;
+  const quiet = (S, c) => {
+    if (!c || !c.choices || c.choices.length !== 1) return false;
+    if (!/^(Understood|Good|OK)$/.test(String(c.choices[0]))) return false;
+    if (c.key === 'note') return QUIET_NOTE.test(String(c.title || ''));
+    if (c.key === 'weekly') return !/hard week|graves|grave/i.test(String(c.title || ''));
+    if (c.key === 'lessons') return true;
+    return false;
+  };
+  const sweep = S => {
+    if (!S || !S.queue || !S.queue.length) return;
+    for (let g = 0; g < 4; g++) {
+      const items = S.queue; S.queue = []; const keep = []; let n = 0;
+      for (const q of items) {
+        let c = null;
+        if (q && ['note', 'weekly', 'lessons'].includes(q.k) && EV[q.k]) { try { c = { key: q.k, ...EV[q.k].view(S, q.p, E) }; } catch (e) { c = null; } }
+        if (c && quiet(S, c)) {
+          try { E.log(S, c.key === 'lessons' ? `What they learned: ${String(c.text || '').replace(/\n/g, ' ')}` : `${c.title}: ${first(c.text)}`, ''); if (EV[q.k].pick) EV[q.k].pick(S, q.p, 0, E); } catch (e) { }
+          n++;
+        } else keep.push(q);
+      }
+      S.queue = keep.concat(S.queue);
+      if (!n) break;
+    }
+  };
+  const dc = E.decide; E.decide = (S, i) => { const r = dc(S, i); try { sweep(S); } catch (e) { } return r; };
+
+  // ---------- 2. perks: one person picks one of two; everyone else learns their own and it goes in the log
+  if (EV.lessons) {
+    const lv = EV.lessons.view, lp = EV.lessons.pick;
+    const who = (S, id) => S.people.find(o => o.id === id);
+    EV.lessons.view = (S, p, E2) => {
+      const v = lv(S, p, E2);
+      try {
+        if (p.star == null) {
+          let best = -1, bl = -1;
+          p.picks.forEach((r, i) => { const x = who(S, r.id); if (x && x.alive && r.opts && r.opts.length >= 2 && x.level > bl) { bl = x.level; best = i; } });
+          p.star = best;
+        }
+        if (p.star < 0) { v.text = p.picks.map(r => { const x = who(S, r.id); return `${x ? x.name : 'Someone'}: ${r.k}.`; }).join(' '); v.choices = ['Good']; return v; }
+        const r = p.picks[p.star], x = who(S, r.id), o = r.opts.slice(0, 2);
+        const rest = p.picks.filter((_, i) => i !== p.star).map(q => { const y = who(S, q.id); return `${y ? y.name : 'Someone'} learned ${q.k}.`; });
+        v.title = `${x.name} has a choice to make`;
+        v.text = `${x.name} (Level ${x.level}) can learn one of two things this week. Only one.${rest.length ? `\n\nAlso this week: ${rest.join(' ')}` : ''}`;
+        v.choices = o.map(k => `${k}: ${String(E.perkDesc(k) || '').replace(/\.$/, '')}`);
+      } catch (e) { }
+      return v;
+    };
+    EV.lessons.pick = (S, p, i, E2) => {
+      if (p.star == null || p.star < 0) return lp(S, p, 0, E2);
+      p.picks.forEach((r, j) => { const x = who(S, r.id); if (!x || !x.alive) return; const k = j === p.star ? (r.opts[i] || r.opts[0]) : r.k; if (k && !x.perks.includes(k)) x.perks.push(k); });
+    };
+  }
+
+  // ---------- 3. raids
+  if (EV.threat) {
+    const tv = EV.threat.view, tp = EV.threat.pick;
+    const kind = S => { const t = S.threat; return !t ? '' : t.groups.includes('human') ? 'human' : t.groups.includes('machine') ? 'machine' : 'infected'; };
+    const recent = S => (S.dblDays || []).filter(d => S.day - d <= 14).length;
+    const fee = (S, base) => base + 6 * (S.payN || 0);
+    EV.threat.view = (S, p) => {
+      const v = tv(S, p);
+      try {
+        const k = kind(S); if (!k) return v;
+        if (p.base0 == null && p.fee != null) p.base0 = p.fee;
+        if (p.base0 != null) p.fee = fee(S, p.base0);
+        const n = recent(S);
+        v.choices = v.choices.map(t => {
+          if (/^Double the watch/.test(t)) return n ? `Double the watch again (they are tired: ${n + 1} times in two weeks, so it helps less)` : t;
+          if (/Leave a payment on the hatch/.test(t)) return `${S.res.food < p.fee || S.res.rounds < 10 ? '~' : ''}Leave a payment on the hatch (${p.fee} food, 10 rounds. They always take it. It costs more every time)`;
+          if (/^Lights out/.test(t) && k === 'machine') return 'Lights out, total silence (machines hunt by sound and heat: this works 8 times in 10)';
+          if (/^Barricade the Gate/.test(t) && k === 'infected') return t.replace(/\)$/, '; infected break on barricades: the best answer tonight)');
+          return t;
+        });
+        const weak = k === 'machine' ? 'Weak spot: machines hunt by sound and heat. Go dark and they walk past.' : k === 'infected' ? 'Weak spot: infected come straight at the door. A barricade breaks them.' : 'Weak spot: they want paying more than they want a fight.';
+        if (!/Weak spot:/.test(v.text)) v.text += `\n\n${weak}`;
+        p.labels = v.choices.slice();
+      } catch (e) { }
+      return v;
+    };
+    EV.threat.pick = (S, p, i) => {
+      const t = String((p.labels || [])[i] || ''), k = kind(S);
+      try {
+        if (k && /^Double the watch/.test(t)) { S.dblTired = recent(S); S.dblDays = (S.dblDays || []).filter(d => S.day - d <= 14).concat([S.day]); }
+        if (k === 'human' && /Leave a payment on the hatch/.test(t)) {
+          if (S.res.food < p.fee || S.res.rounds < 10) return E.log(S, 'There is not enough to pay them. They are coming anyway.', 'bad');
+          S.res.food -= p.fee; S.res.rounds -= 10; S.payN = (S.payN || 0) + 1; S.threat = null;
+          return E.say(S, 'The payment', pick(['In the morning the food and rounds were gone from the hatch, and somebody had scratched a mark into the steel: a circle with a line through it. Paid.', 'The bag was gone before midnight. Nobody came. In the morning there was a single round left on the hatch, standing on its end, like change.', 'They took it without a word. Headlights went back up the road.']) + ` Next time it will cost ${fee(S, p.base0 || 0)} food.`);
+        }
+        if (k === 'machine' && /^Lights out/.test(t)) {
+          home(S).forEach(o => E.addStress(S, o, 1));
+          if (Math.random() < .8) { S.threat = null; return E.say(S, 'Silence', 'Every light off, the generator choked down to nothing. Something with a red eye stood over the hatch for an hour, listening. Then it walked on.'); }
+          return E.log(S, 'They went dark and silent. One of the machines stopped right over the hatch anyway, and turned its head.', 'bad');
+        }
+      } catch (e) { }
+      const r = tp(S, p, i);
+      try { if (k === 'infected' && /^Barricade the Gate/.test(t) && S.barricadeDay === S.day) S.barrStrong = S.day; } catch (e) { }
+      return r;
+    };
+    const pf = E.pickFoes;
+    E.pickFoes = (groups, level, budget, maxN) => {
+      let b = budget;
+      try {
+        if (S1 && S1.barrStrong === S1.day && !(groups || []).includes('human') && !(groups || []).includes('machine')) b = Math.max(2, Math.round(b * .8));
+        if (S1 && S1.reinfOn && S1.dblTired) b = Math.round(b * (1 + .06 * Math.min(2, S1.dblTired)));
+      } catch (e) { }
+      return pf(groups, level, b, maxN);
+    };
+  }
+
+  // ---------- 4. the Toll Gang
+  if (EV.toll) {
+    const tv = EV.toll.view, tp = EV.toll.pick;
+    EV.toll.view = (S, p) => {
+      if (!p.adj) { p.ask = (p.ask || 12) + 6 * (S.tollN || 0); p.adj = 1; }
+      const v = tv(S, p);
+      v.text += `\n\nPay, and next time they ask ${p.ask + 6}. Say no, and they come tonight.`;
+      v.choices = [`${S.res.rounds < p.ask ? '~' : ''}Pay ${p.ask} rounds`, 'Tell them to come and get it (a raid tonight)'];
+      return v;
+    };
+    EV.toll.pick = (S, p, i) => {
+      if (i === 0 && S.res.rounds >= p.ask) { S.tollN = (S.tollN || 0) + 1; return tp(S, p, 0); }
+      tp(S, p, 1);
+      if (!S.threat && !S.stayed && S.day < 363) { S.threat = { groups: ['human'], known: true }; E.log(S, 'The Toll Gang\'s trucks turned round on the road. They are coming tonight.', 'bad'); }
+    };
+  }
+
+  // ---------- 6. a goal for the year
+  const GOALS = [
+    { k: 'grow', t: 'Grow: 30 people living here by day 300', n: 30, dyn: S => Math.max(15, Math.min(40, E.humans(S).filter(o => o.alive).length + 10)), v: S => E.humans(S).filter(o => o.alive).length, u: 'people', end: 'They set out to grow the shelter, and they did.' },
+    { k: 'store', t: 'Stockpile: 250 food and 250 water by day 300', n: 250, v: S => Math.min(S.res.food, S.res.water), u: 'food and water', end: 'They set out to fill the storeroom to the ceiling, and they did.' },
+    { k: 'arms', t: 'Armory: 300 rounds by day 300', n: 300, v: S => S.res.rounds, u: 'rounds', end: 'They set out to build an armory, and the rounds boxes went to the ceiling.' },
+  ];
+  EV.yeargoal = {
+    view: S => ({ title: 'What is this year for?', text: 'Day 150. Half the year gone. At supper somebody stands up and asks it out loud: what are we doing all this for? Pick one thing to work for. If you get there by day 300, everyone will know it was worth it.', art: {}, choices: GOALS.map(g => (g.dyn ? g.t.replace(/\d+ people/, `${g.dyn(S)} people`) : g.t)) }),
+    pick: (S, p, i) => { const g = GOALS[i] || GOALS[0]; S.goal = { k: g.k, done: 0, n: g.dyn ? g.dyn(S) : g.n }; E.log(S, `This year's goal: ${g.dyn ? g.t.replace(/\d+ people/, `${S.goal.n} people`) : g.t}.`, 'good'); },
+  };
+  EV.goaldone = {
+    view: (S, p) => { const g = GOALS.find(x => x.k === p.k) || GOALS[0]; return { title: 'We did it', text: `${g.t.split(':')[0]}. Somebody chalks it on the wall of the Common Room in letters a foot high. For one night nobody talks about the rain.\n\nEveryone's stress drops, and 40 scrap turns up from the corners of the shelter to celebrate.`, art: {}, choices: ['Celebrate'] }; },
+    pick: S => { home(S).forEach(o => { o.stress = Math.max(0, (o.stress || 0) - 2); }); S.res.scrap += 40; S.score = (S.score || 0) + 1500; },
+  };
+  const goalTick = S => {
+    if (S.day === 150 && !S.goal && !S.stayed && !S.queue.some(q => q.k === 'yeargoal')) S.queue.push({ k: 'yeargoal', p: {} });
+    const G = S.goal; if (!G || G.done) return;
+    const g = GOALS.find(x => x.k === G.k); if (!g) return;
+    const v = Math.floor(g.v(S)), N = G.n || g.n;
+    if (v >= N) { G.done = 1; G.day = S.day; S.queue.push({ k: 'goaldone', p: { k: g.k } }); return; }
+    if (S.day >= 300) { G.done = -1; E.log(S, `Day 300. The goal (${g.t.split(':')[0]}) was not reached: ${v} of ${N} ${g.u}.`, 'bad'); return; }
+    if (S.day % 7 === 3) E.log(S, `This year's goal: ${v} of ${N} ${g.u}. ${300 - S.day} days left.`, '');
+  };
+
+  // ---------- 7. the last week
+  const best = (S, sk) => home(S).filter(o => !o.damned).sort((a, b) => E.pool(b, sk) - E.pool(a, sk));
+  EV.lw_feast = {
+    view: S => ({ title: 'One week left', text: 'Seven days. Everyone is counting now, out loud, at breakfast. Somebody suggests opening the last good crates and eating like people again.', art: {}, choices: [`${S.res.food < 20 ? '~' : ''}Open the last crates for a feast (20 food; everyone's stress drops)`, 'Ration to the very end'] }),
+    pick: (S, p, i) => { S.lw = S.lw || {}; if (i === 0 && S.res.food >= 20) { S.res.food -= 20; home(S).forEach(o => { o.stress = Math.max(0, (o.stress || 0) - 2); }); S.lw.feast = 1; return E.log(S, 'The feast went on until the generator dimmed. Somebody found a guitar.', 'good'); } S.lw.feast = 0; E.log(S, 'Rations to the end. Nobody argued.', ''); },
+  };
+  EV.lw_watch = {
+    view: (S, p) => { if (!p.ids) p.ids = best(S, 'melee').slice(0, 3).map(o => o.id); const xs = p.ids.map(id => S.people.find(o => o.id === id)).filter(Boolean); return { title: 'Who stands the last watch?', text: 'Four nights left. Somebody has to be at the Gate when it ends, whatever it is. Everyone looks at the same few people.', art: {}, choices: xs.length ? xs.map(x => `${x.name}`) : ['Everyone takes a turn'] }; },
+    pick: (S, p, i) => { S.lw = S.lw || {}; const x = S.people.find(o => o.id === (p.ids || [])[i]); if (x) { S.lw.watch = x.name; x.stress = Math.max(0, (x.stress || 0) - 1); E.log(S, `${x.name} will stand the last watch.`, 'good'); } else S.lw.watch = ''; },
+  };
+  EV.lw_night = {
+    view: S => ({ title: 'The last night', text: 'Tomorrow is day 365. Nobody is going to sleep anyway.', art: {}, choices: ['Everyone together in the Common Room, telling the old stories', 'Everyone at their posts, boots on, until it is over'] }),
+    pick: (S, p, i) => { S.lw = S.lw || {}; S.lw.night = i; if (i === 0) { home(S).forEach(o => { o.stress = Math.max(0, (o.stress || 0) - 1); }); E.log(S, 'Everyone in one room. Somebody started with "Do you remember the first day?"', 'good'); } else { S.reinfOn = 1; E.log(S, 'Everyone at their posts. The whole shelter awake, listening.', ''); } },
+  };
+  const lastWeek = S => {
+    if (S.over || S.lastNight != null) return;
+    const q = k => { if (!S.queue.some(x => x.k === k)) S.queue.push({ k, p: {} }); };
+    if (S.day === 358) q('lw_feast'); if (S.day === 361 && home(S).length) q('lw_watch');
+  };
+  const lwLines = S => {
+    const L = [], w = S.lw || {};
+    if (w.feast === 1) L.push('A week before the end, they ate the last good food together, and nobody regretted it.');
+    if (w.watch) L.push(`${w.watch} stood the last watch.`);
+    const g = S.goal && GOALS.find(x => x.k === S.goal.k);
+    if (g && S.goal.done === 1) L.push(g.end);
+    return L;
+  };
+  if (E.END) Object.values(E.END).forEach(e => { const x0 = e.x; e.x = S => { let t = x0(S); try { const L = lwLines(S); if (L.length) t += `\n\n${L.join(' ')}`; } catch (er) { } return t; }; });
+
+  // ---------- 5. no rounds, and every day of the year from here
+  const ed = E.endDay;
+  E.endDay = S => {
+    S1 = S; const d0 = S.day;
+    const r = ed(S);
+    try {
+      if (S.day !== d0 && !S.over) {
+        S.zeroR = S.res.rounds < 1 ? (S.zeroR || 0) + 1 : 0;
+        if (S.zeroR === 5 || (S.zeroR > 5 && S.zeroR % 30 === 5)) E.say(S, 'We can\'t hold the Gate', `${S.zeroR} days with no rounds in the box. The Gate is holding with knives and pipes, and everyone knows how that ends. Send a run to a gun shop, a police station or a military site, or trade for rounds.`);
+        goalTick(S); lastWeek(S);
+      }
+      sweep(S);
+    } catch (e) { }
+    return r;
+  };
 })();
