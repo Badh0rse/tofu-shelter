@@ -615,3 +615,7 @@ em.gt.tn{background:#6e1f19;color:#fff;animation:gtpulse 1.6s ease-in-out infini
 .btn.a1.watchbig{display:block;width:100%;box-sizing:border-box;text-align:center;background:#e8a33c !important;color:#1a0e04 !important;border:2px solid #000;font-size:17px;font-weight:900;padding:9px 18px;margin:4px 0 6px !important}
 .rmap svg{min-height:470px}
 .rmap .rpin.clu circle{fill:#15110d;stroke:#e8a33c;stroke-width:1.6}.rmap .rpin.clu .cn{fill:#ffc35a}
+/* round 58: Read it as a quiet link under Watch it; count chips get a cream ring; map fits with the team list */
+.watchbig + .btn[data-flog]{display:block;margin:0 auto 8px !important;background:none;border:none;box-shadow:none;text-decoration:underline;min-height:0;color:#cfe3e6;font-size:13.5px}
+.rmap .rpin.clu circle{stroke:#f3ead8}
+.rmap svg{min-height:400px}

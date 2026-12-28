@@ -122,7 +122,7 @@
     }
   }
   E.addStress = addStress;
-  function checkExh(S, p) { if (p.exh >= 10 && p.alive) kill(S, p, 'Worked and starved to death.'); }
+  function checkExh(S, p) { if (p.exh >= 10 && p.alive) kill(S, p, S.res && S.res.food >= 1 ? 'Worked until there was nothing left of them.' : 'Worked and starved to death.'); }
 
   // ---------- DMD (CANON)
   function expose(S, p, amt, dr, why, strain) {

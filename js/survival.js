@@ -6453,7 +6453,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
           }
           // the trouble card says where they fell
           const rc = S.queue.find(x => x.k === 'raid' && x.p && !x.p.split);
-          const atGate = fresh.filter(m => (S._raidGate || []).includes(m.name)).length;
+          const atGate = fresh.filter(m => (S._raidGate || []).includes(m.name) || /Gate|holding/i.test(m.why || '')).length;
           if (rc && atGate) { rc.p.split = 1; rc.p.gateDead = atGate; }
         }
       } catch (e) { }
@@ -6899,4 +6899,77 @@ ${k >= 0 ? t.slice(k) : t}`; }
   };
   // the last runs go out two days before the end, so nobody is still out on the last night
   if (E.startRun) { const sr0 = E.startRun; E.startRun = (S, ...a) => (S.day >= 362 ? false : sr0(S, ...a)); }
+})();
+
+// ===== round 58: the seal is a real choice you can undo, and it tells you what it costs
+(() => {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS;
+  if (!E || !EV) return;
+  const sealed = S => !!(E.lawOn && E.lawOn(S, 'sealed'));
+  const out = (S, n) => { S.sealOut = (S.sealOut || 0) + n; S.sealOutM = (S.sealOutM || 0) + n; };
+  const ed0 = E.endDay;
+  E.endDay = S => {
+    const r = ed0(S);
+    try {
+      if (S.queue) {
+        // nobody gets interviewed at a sealed hatch
+        if (sealed(S) && S.queue.some(q => q.k === 'gatecomer')) { const n = S.queue.filter(q => q.k === 'gatecomer').length; S.queue = S.queue.filter(q => q.k !== 'gatecomer'); out(S, n); E.log(S, 'Someone knocked on the hatch in the night. Nobody opened it. The law says it stays shut.', 'bad'); }
+        // the last week: no new law votes, no life-support nagging on the final days
+        if (S.day >= 358) S.queue = S.queue.filter(q => q.k !== 'lawprompt');
+        if (S.day >= 364) S.queue = S.queue.filter(q => q.k !== 'emptyposts');
+      }
+      if (sealed(S) && S.day % 30 === 0 && S.sealOutM) { E.log(S, `The seal kept out ${S.sealOutM} ${S.sealOutM === 1 ? 'person' : 'people'} this month. ${S.sealOut} since it went up.`, 'bad'); S.sealOutM = 0; }
+    } catch (e) { }
+    return r;
+  };
+  // count everyone a locked choice turned away
+  if (E.decide) {
+    const dc = E.decide;
+    E.decide = (S, i) => {
+      try { const c = E.current(S); if (c && Array.isArray(c.choices) && sealed(S) && c.choices.some(t => /the law says the hatch stays shut/.test(String(t))) && !/the law says/.test(String(c.choices[i] || ''))) out(S, 1); } catch (e) { }
+      return dc(S, i);
+    };
+  }
+  // "The shelter is failing" can lift the seal
+  if (EV.failing) {
+    const fv = EV.failing.view, fp = EV.failing.pick;
+    EV.failing.view = (S, p) => {
+      const v = fv(S, p);
+      try {
+        if (sealed(S) && Array.isArray(v.choices) && !v.choices.some(t => /Lift the seal/.test(t))) {
+          v.choices.splice(v.choices.length - 1, 0, 'Lift the seal: open the hatch to newcomers again');
+          if (S.sealOut) v.text = String(v.text) + `\n\nThe seal has kept out ${S.sealOut} ${S.sealOut === 1 ? 'person' : 'people'} so far.`;
+        }
+      } catch (e) { }
+      return v;
+    };
+    EV.failing.pick = (S, p, i, ...a) => {
+      try {
+        if (sealed(S)) {
+          const n = 4; // the original four choices, with ours slotted in before the last
+          if (i === n - 1) { S.laws = (S.laws || []).filter(k => k !== 'sealed'); S.sealLifted = S.day; E.log(S, 'They cut the weld on the hatch. Whoever knocks next gets asked in.', 'good'); return; }
+          if (i === n) i = n - 1;
+        }
+      } catch (e) { }
+      return fp(S, p, i, ...a);
+    };
+  }
+  const cur0 = E.current;
+  E.current = S => {
+    const c = cur0(S);
+    try {
+      if (c && typeof c.text === 'string') {
+        if (sealed(S)) c.text = c.text.replace(/The laws died with (\w+)\./, 'Every law died with $1 except one. The hatch stays sealed.');
+        if ((S.res && S.res.food < 1) && /rat nest in the grain sacks/i.test(c.text)) c.text = c.text.replace(/A rat nest in the grain sacks\.[^.]*\./, 'Rats got into the empty grain sacks. There was nothing left in them to ruin.');
+      }
+    } catch (e) { }
+    return c;
+  };
+})();
+
+// ===== round 58b: a card that cannot be shown is skipped instead of crashing the day
+(() => {
+  const E = globalThis.ShelterEngine; if (!E || !E.current) return;
+  const cur0 = E.current;
+  E.current = S => { let c = cur0(S); for (let g = 0; !c && S.queue && S.queue.length && g < 6; g++) { S.queue.shift(); c = cur0(S); } return c; };
 })();
