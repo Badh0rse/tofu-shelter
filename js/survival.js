@@ -7011,6 +7011,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
       if (!n) break;
     }
   };
+  E.qsweep1 = sweep;
   const dc = E.decide; E.decide = (S, i) => { const r = dc(S, i); try { sweep(S); } catch (e) { } return r; };
 
   // ---------- 2. perks: one person picks one of two; everyone else learns their own and it goes in the log
@@ -7031,7 +7032,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
         const rest = p.picks.filter((_, i) => i !== p.star).map(q => { const y = who(S, q.id); return `${y ? y.name : 'Someone'} learned ${q.k}.`; });
         v.title = `${x.name} has a choice to make`;
         v.text = `${x.name} (Level ${x.level}) can learn one of two things this week. Only one.${rest.length ? `\n\nAlso this week: ${rest.join(' ')}` : ''}`;
-        const D = globalThis.SHELTER_DATA, cl = D && D.CLASSES && D.CLASSES[x.cls], pref = (cl && cl.pref) || [], job = E.classNameOf ? E.classNameOf(x) : '';
+        const D = globalThis.SHELTER_DATA, cl = D && D.CLASSES && D.CLASSES[x.cls], pref = x.cls === 'survivor' && D.SKILLS ? Object.values(D.SKILLS).flat().sort((a, b) => E.pool(x, b) - E.pool(x, a)).slice(0, 4) : (cl && cl.pref) || [], job = E.classNameOf ? E.classNameOf(x) : '';
         const fit = k => { const d = String(E.perkDesc(k) || '').toLowerCase(); return pref.slice(0, 4).some(sk => d.includes(sk)); };
         v.text = v.text.replace(`${x.name} (Level ${x.level})`, `${x.name} (${job}, Level ${x.level})`);
         v.choices = o.map(k => `${k}: ${String(E.perkDesc(k) || '').replace(/\.$/, '')}${fit(k) ? ` (fits a ${job})` : ''}`);
@@ -7064,18 +7065,18 @@ ${k >= 0 ? t.slice(k) : t}`; }
           p.weak = Math.random() < .6 ? DEF[k] : pick(opts.filter(x => x !== DEF[k]));
           const rd = home(S).filter(o => !o.damned).sort((a, b) => Math.max(E.pool(b, 'analysis'), E.pool(b, 'insight')) - Math.max(E.pool(a, 'analysis'), E.pool(a, 'insight')))[0];
           const pl = rd ? Math.max(E.pool(rd, 'analysis'), E.pool(rd, 'insight')) : 0;
-          p.read = rd && Math.random() < Math.min(.85, .3 + .05 * pl) ? rd.name : '';
+          const c = Math.min(.8, .3 + .05 * pl), r = Math.random(); p.read = rd && r < c + .15 ? rd.name : ''; p.sure = r < c * .6; p.guess = r < c ? p.weak : pick((k === 'human' ? ['pay', 'barr', 'dark'] : ['dark', 'barr']).filter(x => x !== p.weak));
         }
         const n = recent(S);
         v.choices = v.choices.map(t => {
           let u = t;
           if (/^Double the watch/.test(t) && n) u = `Double the watch again (they are tired: ${n + 1} times in two weeks, so it helps less)`;
           if (/Leave a payment on the hatch/.test(t)) u = `${S.res.food < p.fee || S.res.rounds < 10 ? '~' : ''}Leave a payment on the hatch (${p.fee} food, 10 rounds. The price goes up every time)`;
-          if (p.read && isW(p.weak, u)) u = `${u} (${p.read} thinks this is it)`;
+          if (p.read && isW(p.guess || p.weak, u)) u = `${u} (${p.read} thinks this is it)`;
           return u;
         });
         v.text = String(v.text).replace(/\n\nWeak spot:[^\n]*/, '');
-        v.text += p.read ? `\n\nWeak spot: ${p.read} watched them all day. ${p.read} thinks ${WT[p.weak]}` : '\n\nNobody can read them tonight. Some things walk past a dark shelter, some break on a barricade, and some only want paying. Guess, or double the watch.';
+        v.text += p.read ? `\n\nWeak spot: ${p.read} watched them all day. ${p.sure ? `${p.read} is sure:` : `${p.read} thinks so, but isn't sure:`} ${WT[p.guess || p.weak]}` : '\n\nNobody can read them tonight. Some things walk past a dark shelter, some break on a barricade, and some only want paying. Guess, or double the watch.';
         p.labels = v.choices.slice();
       } catch (e) { }
       return v;
@@ -7126,7 +7127,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     };
     EV.toll.pick = (S, p, i) => {
       const x = p.who != null && S.people.find(o => o.id === p.who && o.alive && !o.away);
-      if (x && i === 0) { S.tollN = 0; S.tollGone = S.day; home(S).forEach(o => E.addStress(S, o, 2)); E.depart(S, x, 'Handed to the Toll Gang to buy the shelter peace.'); return E.say(S, 'The trucks drove off', `${x.name} walked up the ladder without being pushed. Nobody watched the trucks go. Everyone heard them.`); }
+      if (x && i === 0) { S.tollN = 0; S.tollGone = S.day; home(S).forEach(o => E.addStress(S, o, 2)); S.tollGave = x.name; E.depart(S, x, 'Handed to the Toll Gang to buy the shelter peace.'); return E.say(S, 'The trucks drove off', `${x.name} walked up the ladder without being pushed. Nobody watched the trucks go. Everyone heard them.`); }
       if (!x && i === 0 && S.res.rounds >= p.ask) { S.tollN = (S.tollN || 0) + 1; return tp(S, p, 0); }
       if (!x) tp(S, p, 1);
       if (!S.stayed && S.day < 363) { S.threat = { groups: ['human'], known: true }; S.tollRaid = S.day; S.tollB = S.breachN || 0; E.log(S, 'The Toll Gang\'s trucks turned round on the road. All of them are coming tonight.', 'bad'); }
@@ -7136,17 +7137,17 @@ ${k >= 0 ? t.slice(k) : t}`; }
   // ---------- 6. a goal for the year (round 60: no Grow while sealed, a second goal after a win, failure hurts, a real reward)
   const GOALS = [
     { k: 'grow', t: 'Grow: 30 people living here', n: 30, dyn: S => Math.max(15, Math.min(40, E.humans(S).filter(o => o.alive).length + 10)), v: S => E.humans(S).filter(o => o.alive).length, u: 'people', end: 'They set out to grow the shelter, and they did.' },
-    { k: 'store', t: 'Stockpile: 250 food and 250 water', n: 250, v: S => Math.min(S.res.food, S.res.water), u: 'food and water', end: 'They set out to fill the storeroom to the ceiling, and they did.' },
-    { k: 'arms', t: 'Armory: 300 rounds', n: 300, v: S => S.res.rounds, u: 'rounds', end: 'They set out to build an armory, and the rounds boxes went to the ceiling.' },
+    { k: 'store', t: 'Stockpile: 250 food and 250 water', n: 250, dyn: S => Math.max(150, Math.min(400, Math.round((Math.min(S.res.food, S.res.water) + 60) / 10) * 10)), v: S => Math.min(S.res.food, S.res.water), u: 'food and water', end: 'They set out to fill the storeroom to the ceiling, and they did.' },
+    { k: 'arms', t: 'Armory: 300 rounds', n: 300, dyn: S => Math.max(150, Math.min(450, Math.round((S.res.rounds + 120) / 10) * 10)), v: S => S.res.rounds, u: 'rounds', end: 'They set out to build an armory, and the rounds boxes went to the ceiling.' },
   ];
-  const gtxt = (S, g) => (g.dyn ? g.t.replace(/\d+ people/, `${g.dyn(S)} people`) : g.t);
+  const gtxt = (S, g, n) => { const v = n != null ? n : g.dyn ? g.dyn(S) : g.n; return g.k === 'grow' ? `Grow: ${v} people living here` : g.k === 'store' ? `Stockpile: ${v} food and ${v} water` : `Armory: ${v} rounds`; };
   EV.yeargoal = {
     view: (S, p) => {
       if (!p.ks) { const done = (S.goalsWon || []); p.ks = GOALS.filter(g => !done.includes(g.k) && !(g.k === 'grow' && E.lawOn && E.lawOn(S, 'sealed'))).map(g => g.k); p.by = p.by || 300; }
       const gs = p.ks.map(k => GOALS.find(g => g.k === k));
       return { title: p.again ? 'What next?' : 'What is this year for?', text: p.again ? `They did it, and it was not even day ${p.by - 30} yet. Somebody is already asking what is next. Pick another thing to work for, by day ${p.by}.` : `Day 150. Half the year gone. At supper somebody stands up and asks it out loud: what are we doing all this for? Pick one thing to work for. If you get there by day ${p.by}, everyone will know it was worth it. If you don't, everyone will know that too.`, art: {}, choices: gs.map(g => `${gtxt(S, g)} by day ${p.by}`) };
     },
-    pick: (S, p, i) => { const g = GOALS.find(x => x.k === (p.ks || [])[i]) || GOALS.find(x => x.k === (p.ks || [])[0]); if (!g) return; S.goal = { k: g.k, done: 0, n: g.dyn ? g.dyn(S) : g.n, by: p.by || 300 }; E.log(S, `The goal: ${gtxt(S, g).replace(/\d+ people/, `${S.goal.n} people`)} by day ${S.goal.by}.`, 'good'); },
+    pick: (S, p, i) => { const g = GOALS.find(x => x.k === (p.ks || [])[i]) || GOALS.find(x => x.k === (p.ks || [])[0]); if (!g) return; S.goal = { k: g.k, done: 0, n: g.dyn ? g.dyn(S) : g.n, by: p.by || 300 }; E.log(S, `The goal: ${gtxt(S, g, S.goal.n)} by day ${S.goal.by}.`, 'good'); },
   };
   EV.goaldone = {
     view: (S, p) => { const g = GOALS.find(x => x.k === p.k) || GOALS[0]; return { title: 'We did it', text: `${g.t.split(':')[0]}. Somebody chalks it on the wall of the Common Room in letters a foot high. For one night nobody talks about the rain.\n\nWord gets out, too. Somebody good heard about this place and came to see it.`, art: {}, choices: ['Celebrate'] }; },
@@ -7162,7 +7163,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     const g = GOALS.find(x => x.k === G.k); if (!g) return;
     const v = Math.floor(g.v(S)), N = G.n || g.n, by = G.by || 300;
     if (v >= N) { G.done = 1; G.day = S.day; S.goalsWon = (S.goalsWon || []).concat([g.k]); S.queue.push({ k: 'goaldone', p: { k: g.k } }); if (S.day <= 270 && !S.stayed) S.queue.push({ k: 'yeargoal', p: { again: 1, by: Math.min(340, S.day + 75) } }); return; }
-    if (S.day >= by) { G.done = -1; S.queue.push({ k: 'goalfail', p: { by, what: g.t.split(':')[0], v, n: N, u: g.u } }); return; }
+    if (S.day >= by) { G.done = -1; S.goalsLost = (S.goalsLost || []).concat([g.k]); S.queue.push({ k: 'goalfail', p: { by, what: g.t.split(':')[0], v, n: N, u: g.u } }); return; }
     if (S.day % 7 === 3) E.log(S, `The goal: ${v} of ${N} ${g.u}. ${by - S.day} days left.`, '');
   };
 
@@ -7184,15 +7185,18 @@ ${k >= 0 ? t.slice(k) : t}`; }
     if (S.over || S.lastNight != null) return;
     const q = k => { if (!S.queue.some(x => x.k === k)) S.queue.push({ k, p: {} }); };
     if (S.day === 358) q('lw_feast'); if (S.day === 361 && home(S).length) q('lw_watch');
-    if (S.day === 364 && S.lw && S.lw.watch && S.lw.held == null) { const x = home(S).find(o => o.name === S.lw.watch); if (x) { const pl = Math.max(E.pool(x, 'melee'), E.pool(x, 'ranged')); S.lw.held = Math.random() < Math.min(.9, .4 + .05 * pl) ? 1 : 0; if (S.lw.held) E.log(S, `${x.name} stood the last watch. Something came up the road in the dark, and ${x.name} sent it back.`, 'good'); else { E.addStress(S, x, 2); E.log(S, `${x.name} stood the last watch. Something got past for a minute before ${x.name} drove it out. ${x.name} won't talk about it.`, 'bad'); } } }
+    if (S.day === 364 && S.lw && S.lw.watch && S.lw.held == null) { const x = home(S).find(o => o.name === S.lw.watch); if (x) { const pl = Math.max(E.pool(x, 'melee'), E.pool(x, 'ranged')); S.lw.held = Math.random() < Math.min(.75, .3 + .04 * pl) ? 1 : 0; if (S.lw.held) E.log(S, `${x.name} stood the last watch. Something came up the road in the dark, and ${x.name} sent it back.`, 'good'); else if (Math.random() < .5 && home(S).length > 3) { S.lw.died = x.name; E.kill(S, x, 'Held the Gate alone on the last watch.'); E.say(S, `${x.name} held the Gate`, `Something came up the road in the dark on the last watch. ${x.name} did not call for help. ${x.name} held it until it went away, and then sat down against the Gate and did not get up.`); } else { E.addStress(S, x, 2); E.log(S, `${x.name} stood the last watch. Something got past for a minute before ${x.name} drove it out. ${x.name} won't talk about it.`, 'bad'); } } }
   };
   const lwLines = S => {
     const L = [], w = S.lw || {};
-    if (w.feast === 1) L.push('A week before the end, they ate the last good food together, and nobody regretted it.');
-    if (w.watch) L.push(`${w.watch} stood the last watch.`);
+    if (w.feast === 1) L.push('A week before the end, they ate the last good food together, and nobody regretted it.'); else if (w.feast === 0) L.push('They rationed to the very end, and there was food left for whatever came next.');
+    if (w.died) L.push(`${w.died} stood the last watch, and is the last name on the Wall.`); else if (w.watch) L.push(`${w.watch} stood the last watch.`);
     (S.goalsWon || []).forEach(k => { const g = GOALS.find(x => x.k === k); if (g) L.push(g.end); });
-    if (w.held === 1) L.push('Nothing got past.'); else if (w.held === 0 && w.watch) L.push(`Something got past for a minute, and ${w.watch} has the scar to prove it.`);
-    try { if (E.lawOn && E.lawOn(S, 'sealed')) L.push(`The hatch stayed welded shut to the end.${S.sealOut ? ` ${S.sealOut} people knocked on it and were not let in.` : ''}`); if (E.lawOn && E.lawOn(S, 'rations')) L.push('They were still on half rations on the last day.'); } catch (e) { }
+    (S.goalsLost || []).forEach(k => { const g = GOALS.find(x => x.k === k); if (g) L.push(`They tried for ${g.t.split(':')[0].toLowerCase()} once, and fell short. Somebody still has the chalk.`); });
+    if (S.qoff) L.push(`The box that was Q.U.E.S.T. sat cold in the Radio Room the whole time.`);
+    if (S.tollGave) L.push(`Nobody ever said ${S.tollGave}'s name out loud again, the one they handed to the Toll Gang.`); else if (S.tollBeat) L.push('They beat the Toll Gang in the road, and nobody ever asked them for a toll again.');
+    if (w.held === 1) L.push('Nothing got past.'); else if (w.held === 0 && w.watch && !w.died) L.push(`Something got past for a minute, and ${w.watch} has the scar to prove it.`);
+    try { if (E.lawOn && E.lawOn(S, 'sealed')) L.push(`The hatch stayed welded shut to the end.${S.sealOut ? ` ${S.sealOut} people knocked on it and were not let in.` : ''}`); if (E.lawOn && E.lawOn(S, 'rations') && S.res.food < 80) L.push('They were still on half rations on the last day.'); } catch (e) { }
     return L;
   };
   if (E.END) Object.values(E.END).forEach(e => { const x0 = e.x; e.x = S => { let t = x0(S); try { const L = lwLines(S); if (L.length) t += `\n\n${L.join(' ')}`; } catch (er) { } return t; }; });
@@ -7222,8 +7226,6 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const quietRun = (S, r) => {
     if (!r || (r.dead && r.dead.length) || r.people) return false;
     if ((r.fights || []).some(f => !f.won)) return false;
-    const site = (S.sites || []).find(s => s.name === r.place);
-    if (!site || site.visits <= 1) return false;
     return true;
   };
   const runLine = r => {
@@ -7248,8 +7250,69 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const tollLoot = S => {
     if (S.tollRaid == null || S.day - S.tollRaid < 2) return;
     const held = (S.breachN || 0) === (S.tollB || 0); S.tollRaid = null;
-    if (held) { S.res.rounds += 35; S.res.food += 25; S.res.fuel += 6; S.tollN = 0; E.say(S, 'The Toll Gang is finished', 'The Gate held. In the morning there were two trucks in the road with the doors open and nobody in them. 35 rounds, 25 food and 6 fuel came down the ladder. Nobody is going to ask you for a toll again for a long while.'); }
+    if (held) { S.tollBeat = 1; S.res.rounds += 35; S.res.food += 25; S.res.fuel += 6; S.tollN = 0; E.say(S, 'The Toll Gang is finished', 'The Gate held. In the morning there were two trucks in the road with the doors open and nobody in them. 35 rounds, 25 food and 6 fuel came down the ladder. Nobody is going to ask you for a toll again for a long while.'); }
   };
+  E.qsweep2 = S => { sweep(S); nag(S); };
   const dc = E.decide; E.decide = (S, i) => { const r = dc(S, i); try { sweep(S); nag(S); } catch (e) { } return r; };
   const ed = E.endDay; E.endDay = S => { const r = ed(S); try { tollLoot(S); sweep(S); nag(S); } catch (e) { } return r; };
+})();
+
+// ===== round 61: quiet cards are folded wherever they come from, a repeat of the same notice goes to the log, and no more than 4 cards a day
+(() => {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS; if (!E || !EV) return;
+  const KEEP = ['raid', 'body', 'losses', 'passing', 'runreport', 'lastnight', 'lastnight2', 'q_end', 'q_take', 'goaldone', 'goalfail', 'yeargoal', 'storewarn'];
+  const DEATH = /dies|died|dead|grave|killed|gone|lost|last watch|held the gate|joins you/i;
+  const first = t => { const s = String(t || '').replace(/\s+/g, ' ').trim(); const m = s.match(/^.{20,170}?[.!?](\s|$)/); return m ? m[0].trim() : s.slice(0, 170); };
+  // the same one-button notice twice in ten days: the second one is a log line
+  const dedupe = S => {
+    if (!S.queue || !S.queue.length) return;
+    S.seenTitle = S.seenTitle || {};
+    const keep = [];
+    for (const q of S.queue) {
+      let drop = false;
+      if (q && !KEEP.includes(q.k) && EV[q.k] && EV[q.k].view) {
+        try {
+          const c = EV[q.k].view(S, q.p, E);
+          if (c && c.choices && c.choices.length === 1 && !DEATH.test(String(c.title || ''))) {
+            const t = String(c.title || '').replace(/\d+/g, 'N'), last = S.seenTitle[t];
+            if (last != null && S.day - last < 10) { E.log(S, `${c.title}: ${first(c.text)}`, ''); if (EV[q.k].pick) EV[q.k].pick(S, q.p, 0, E); drop = true; }
+          }
+        } catch (e) { }
+      }
+      if (!drop) keep.push(q);
+    }
+    if (keep.length !== S.queue.length) S.queue = keep.concat(S.queue.slice(S.queue.length));
+  };
+  const all = S => { try { if (E.qsweep1) E.qsweep1(S); if (E.qsweep2) E.qsweep2(S); dedupe(S); } catch (e) { } };
+  const sy = E.say; E.say = (S, title, text, art) => { if (/^(Someone from the road|New face)$/.test(String(title))) return E.log(S, `${title}: ${first(text)}`, 'good'); return sy(S, title, text, art); };
+  let busy = 0;
+  const cur = E.current;
+  E.current = S => {
+    if (!busy && S.queue && S.queue.length > 1) { const h = S.queue.shift(); all(S); S.queue.unshift(h); }
+    const c = cur(S);
+    try { if (c && c.choices && c.choices.length === 1) { S.seenTitle = S.seenTitle || {}; S.seenTitle[String(c.title || '').replace(/\d+/g, 'N')] = S.day; } } catch (e) { }
+    return c;
+  };
+  const dc = E.decide; E.decide = (S, i) => { if (!S.queue || !S.queue.length) return; busy++; try { return dc(S, i); } finally { busy--; } };
+  // a day holds at most 4 cards (2 in the first week); random events that do not fit wait a day
+  const cap = S => {
+    const n = S.day <= 7 ? 2 : 4;
+    if (!S.queue || S.queue.length <= n) return;
+    const keep = [], wait = [];
+    S.queue.forEach((q, j) => { if (j >= n && q && EV[q.k] && EV[q.k].chance && !KEEP.includes(q.k)) wait.push({ q, d: S.day }); else keep.push(q); });
+    if (wait.length) { S.queue = keep; S.deferQ = (S.deferQ || []).concat(wait); }
+  };
+  const ed = E.endDay;
+  E.endDay = S => {
+    const d0 = S.day; busy++; let r; try { r = ed(S); } finally { busy--; }
+    try {
+      if (S.day !== d0 && !S.over) {
+        all(S);
+        const back = (S.deferQ || []).filter(x => S.day - x.d <= 3).map(x => x.q); S.deferQ = [];
+        if (back.length) S.queue = S.queue.concat(back);
+        cap(S);
+      }
+    } catch (e) { }
+    return r;
+  };
 })();
