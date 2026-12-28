@@ -7166,7 +7166,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     const G = S.goal; if (!G || G.done) return;
     const g = GOALS.find(x => x.k === G.k); if (!g) return;
     const v = Math.floor(g.v(S)), N = G.n || g.n, by = G.by || 300;
-    if (v >= N) { G.done = 1; G.day = S.day; S.goalsWon = (S.goalsWon || []).concat([g.k]); S.queue.push({ k: 'goaldone', p: { k: g.k } }); if (S.day <= 270 && !S.stayed) S.queue.push({ k: 'yeargoal', p: { again: 1, by: Math.min(340, S.day + 75) } }); return; }
+    if (v >= N) { G.done = 1; G.day = S.day; S.goalsWon = (S.goalsWon || []).concat([g.k]); S.queue.push({ k: 'goaldone', p: { k: g.k } }); if (S.day <= 270 && !S.stayed && GOALS.some(x => !(S.goalsWon || []).includes(x.k) && !(x.k === 'grow' && E.lawOn && E.lawOn(S, 'sealed')))) S.queue.push({ k: 'yeargoal', p: { again: 1, by: Math.min(340, S.day + 75) } }); return; }
     if (S.day >= by) { G.done = -1; S.goalsLost = (S.goalsLost || []).concat([g.k]); S.queue.push({ k: 'goalfail', p: { by, what: g.t.split(':')[0], v, n: N, u: g.u } }); return; }
     if (S.day % 7 === 3) E.log(S, `The goal: ${v} of ${N} ${g.u}. ${by - S.day} days left.`, '');
   };
@@ -7419,4 +7419,11 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const nd = E.newDog; if (nd) E.newDog = (S, o) => { const d = nd(S, o); try { S.dogNames = (S.dogNames || []).concat([d.name]); } catch (e) { } return d; };
   const ed = E.endDay; E.endDay = S => { const r = ed(S); try { sweep(S); } catch (e) { } return r; };
   const dc = E.decide; E.decide = (S, i) => { const r = dc(S, i); try { sweep(S); } catch (e) { } return r; };
+})();
+
+// ===== round 64b: a goal card with nothing left to pick goes away instead of locking the day
+(() => {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS; if (!E || !EV || !EV.yeargoal) return;
+  const cur = E.current;
+  E.current = S => { let c = cur(S); for (let g = 0; c && c.key === 'yeargoal' && (!c.choices || !c.choices.length) && g < 3; g++) { S.queue.shift(); c = S.queue.length ? cur(S) : null; } return c; };
 })();
