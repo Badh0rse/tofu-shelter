@@ -7194,10 +7194,10 @@ ${k >= 0 ? t.slice(k) : t}`; }
   };
   const lwLines = S => {
     const L = [], w = S.lw || {};
-    if (w.feast === 1) L.push(((S.memorial || []).length > E.humans(S).length ? 'A week before the end, the few who were left ate the last good food together, at a table built for many more.' : 'A week before the end, they ate the last good food together, and nobody regretted it.')); else if (w.feast === 0) L.push('They rationed to the very end, and there was food left for whatever came next.');
+    if (w.feast === 1) L.push((E.humans(S).filter(o => o.alive).length <= 10 ? 'A week before the end, the few who were left ate the last good food together, at a table built for many more.' : 'A week before the end, they ate the last good food together, and nobody regretted it.')); else if (w.feast === 0) L.push('They rationed to the very end, and there was food left for whatever came next.');
     if (w.died) L.push(`${w.died} stood the last watch, and is the last name on the Wall.`); else if (w.watch) L.push(`${w.watch} stood the last watch.`);
     (S.goalsWon || []).forEach(k => { const g = GOALS.find(x => x.k === k); if (g) L.push(g.end); });
-    (S.goalsLost || []).forEach(k => { const g = GOALS.find(x => x.k === k); if (g) L.push(`They tried for ${g.t.split(':')[0].toLowerCase()} once, and fell short. Somebody still has the chalk.`); });
+    (S.goalsLost || []).forEach(k => { const g = GOALS.find(x => x.k === k); if (g) L.push(`They tried for ${({ grow: 'a bigger shelter', store: 'a full storeroom', arms: 'an armory' })[g.k] || 'a goal'} once, and fell short. Somebody still has the chalk.`); });
     if (S.qoff) L.push(`The box that was Q.U.E.S.T. sat cold in the Radio Room the whole time.`);
     if (S.tollGave) L.push(`Nobody ever said ${S.tollGave}'s name out loud again, the one they handed to the Toll Gang.`); else if (S.tollBeat) L.push('They beat the Toll Gang in the road, and nobody ever asked them for a toll again.');
     if (w.held === 1) L.push('Nothing got past.'); else if (w.held === 0 && w.watch && !w.died) L.push(`Something got past for a minute, and ${w.watch} has the scar to prove it.`);
@@ -7406,17 +7406,18 @@ ${k >= 0 ? t.slice(k) : t}`; }
       if (t && S.queue.some(z => z !== q && z.k === 'note' && z.p && z.p.title === `A dog: ${t}`)) { E.log(S, first(q.p.text), 'good'); n++; continue; }
       if (t && (S.dogNames || []).includes(t) && /^Somebody named it/.test(String(q.p.text || ''))) { E.log(S, first(q.p.text), 'good'); n++; continue; }
       if (q && q.k === 'storewarn') {
-        S.warnD = (S.warnD || []).filter(d => S.day - d < 7);
-        if (S.warnMute && S.day < S.warnMute) { try { const c = EV.storewarn.view(S, q.p, E); E.log(S, `${c.title}.`, 'bad'); } catch (e) { } n++; continue; }
-        S.warnD.push(S.day);
-        if (S.warnD.length >= 3) { S.warnMute = S.day + 5; S.warnD = []; }
+        S.warnD = (S.warnD || []).filter(d => S.day - d < 21); S.warnLast = S.warnLast || {};
+        const wk = (q.p && q.p.k) || 'food', need = E.needs ? (E.needs(S)[wk] || 0) : 0, left = need ? (S.res[wk] || 0) / need : 99;
+        if (left > 3 && ((S.warnMute && S.day < S.warnMute) || (S.warnLast[wk] != null && S.day - S.warnLast[wk] < 7) || S.day < 10)) { try { const c = EV.storewarn.view(S, q.p, E); E.log(S, `${c.title}.`, 'bad'); } catch (e) { } n++; continue; }
+        S.warnD.push(S.day); S.warnLast[wk] = S.day;
+        if (S.warnD.length >= 3) { S.warnMute = S.day + 10; S.warnD = []; }
       }
       keep.push(q);
     }
     if (n) S.queue = keep;
   };
   // remember dog names so the naming card can be found
-  const nd = E.newDog; if (nd) E.newDog = (S, o) => { const d = nd(S, o); try { S.dogNames = (S.dogNames || []).concat([d.name]); } catch (e) { } return d; };
+  const nd = E.newDog; if (nd) E.newDog = (S, o) => { const d = nd(S, o); try { S.dogNames = (S.dogNames || []).concat([d.name]); sweep(S); } catch (e) { } return d; };
   const ed = E.endDay; E.endDay = S => { const r = ed(S); try { sweep(S); } catch (e) { } return r; };
   const dc = E.decide; E.decide = (S, i) => { const r = dc(S, i); try { sweep(S); } catch (e) { } return r; };
 })();
@@ -7426,4 +7427,40 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS; if (!E || !EV || !EV.yeargoal) return;
   const cur = E.current;
   E.current = S => { let c = cur(S); for (let g = 0; c && c.key === 'yeargoal' && (!c.choices || !c.choices.length) && g < 3; g++) { S.queue.shift(); c = S.queue.length ? cur(S) : null; } return c; };
+})();
+
+// ===== round 65: a bad night is one card; "Gate is thin" and Q.U.E.S.T.'s late-night lines go to the log on a night with deaths; a hard cap of 6 cards a day
+(() => {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS; if (!E || !EV) return;
+  const first = t => { const s = String(t || '').replace(/\s+/g, ' ').trim(); const m = s.match(/^.{20,200}?[.!?"](\s|$)/); return m ? m[0].trim() : s.slice(0, 200); };
+  const SOFT = /^(The Gate is thin|Q\.U\.E\.S\.T\., late at night|The shelter is failing|On the radio: Q\.U\.E\.S\.T\.|What we did)$/;
+  const isDeath = q => q && ['body', 'losses', 'passing', 'lastnight', 'lastnight2'].includes(q.k);
+  const sweep = S => {
+    if (!S || !S.queue || S.queue.length < 2) return;
+    const dead = S.queue.some(isDeath);
+    const keep = []; let n = 0;
+    for (const q of S.queue) {
+      const t = q && q.k === 'note' && q.p ? String(q.p.title || '') : '';
+      if (dead && t && SOFT.test(t)) { try { E.log(S, `${t}: ${first(q.p.text)}`, 'bad'); } catch (e) { } n++; continue; }
+      keep.push(q);
+    }
+    if (n) S.queue = keep;
+    // hard cap: past 6 cards today, any 1-button note waits for the log
+    S.cardDay = S.cardDay === S.day ? S.cardDay : (S.cardN = 0, S.day);
+    if (S.queue.length + (S.cardN || 0) > 6) {
+      const k2 = []; let m = 0;
+      S.queue.forEach((q, i) => {
+        if (i > 0 && q && q.k === 'note' && q.p && (S.queue.length - m) + (S.cardN || 0) > 6) { try { const c = EV.note.view(S, q.p, E); if (c && c.choices && c.choices.length === 1) { E.log(S, `${q.p.title}: ${first(q.p.text)}`); m++; return; } } catch (e) { } }
+        k2.push(q);
+      });
+      if (m) S.queue = k2;
+    }
+  };
+  const ed = E.endDay; E.endDay = S => { const r = ed(S); try { sweep(S); } catch (e) { } return r; };
+  const dc = E.decide; E.decide = (S, i) => { try { if (S.cardDay !== S.day) { S.cardDay = S.day; S.cardN = 0; } S.cardN = (S.cardN || 0) + 1; } catch (e) { } const r = dc(S, i); try { sweep(S); } catch (e) { } return r; };
+  // raids grow with a big shelter, so 35 people behind one Gate is not safe
+  const pf = E.pickFoes; let S3 = null;
+  E.pickFoes = (groups, level, budget, maxN) => { let b = budget; try { const n = S3 ? E.humans(S3).filter(o => o.alive && !o.away).length : 0; if (n > 20) b = Math.round(b * (1 + Math.min(.35, (n - 20) * .02))); } catch (e) { } return pf(groups, level, b, maxN); };
+  const ed2 = E.endDay; E.endDay = S => { S3 = S; return ed2(S); };
+  if (E.Q && E.Q.startRaid) { const sr = E.Q.startRaid; E.Q.startRaid = (S, ...a) => { S3 = S; return sr(S, ...a); }; }
 })();
