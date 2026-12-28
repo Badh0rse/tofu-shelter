@@ -7177,7 +7177,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     view: S => ({ title: 'One week left', text: 'Seven days. Everyone is counting now, out loud, at breakfast. Somebody suggests opening the last good crates and eating like people again. Somebody else says: keep it, and whoever stands the last watch goes up there fed.', art: {}, choices: [`${S.res.food < 20 ? '~' : ''}Open the last crates for a feast (20 food; everyone's stress drops)`, 'Ration to the very end (the last watch gets a better chance)'] }),
     pick: (S, p, i) => { S.lw = S.lw || {}; if (i === 0 && S.res.food >= 20) { S.res.food -= 20; home(S).forEach(o => { o.stress = Math.max(0, (o.stress || 0) - 2); }); S.lw.feast = 1; return E.log(S, 'The feast went on until the generator dimmed. Somebody found a guitar.', 'good'); } S.lw.feast = 0; E.log(S, 'Rations to the end. Nobody argued.', ''); },
   };
-  const watchP = (S, x) => Math.min(.85, Math.min(.75, .3 + .04 * Math.max(E.pool(x, 'melee'), E.pool(x, 'ranged'))) + ((S.lw && S.lw.feast === 0) ? .15 : 0));
+  const watchP = (S, x) => { let c = .25 + .045 * Math.max(E.pool(x, 'melee'), E.pool(x, 'ranged')) - .025 * Math.max(0, (x.stress || 0) - 2); if (E.maxHp && x.hp < E.maxHp(x) * .6) c -= .15; if (S.lw && S.lw.feast === 0) c += .15; return Math.max(.15, Math.min(.85, c)); };
   EV.lw_watch = {
     view: (S, p) => { if (!p.ids) p.ids = best(S, 'melee').slice(0, 3).map(o => o.id); const odds = x => Math.round(10 * watchP(S, x)); const xs = p.ids.map(id => S.people.find(o => o.id === id)).filter(Boolean); return { title: 'Who stands the last watch?', text: 'Four nights left. Somebody has to be at the Gate when it ends, whatever it is. Everyone looks at the same few people.', art: {}, choices: xs.length ? xs.map(x => `${x.name} (about ${odds(x)} in 10 to hold it alone)`) : ['Everyone takes a turn'] }; },
     pick: (S, p, i) => { S.lw = S.lw || {}; const x = S.people.find(o => o.id === (p.ids || [])[i]); if (x) { S.lw.watch = x.name; x.stress = Math.max(0, (x.stress || 0) - 1); E.log(S, `${x.name} will stand the last watch.`, 'good'); } else S.lw.watch = ''; },
@@ -7229,7 +7229,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
   const RN = { food: 'food', water: 'water', fuel: 'fuel', meds: 'Med', scrap: 'scrap', rounds: 'rounds' };
   // a run report pops up only when something happened: a fight lost or fled, a death, people found, or a first visit
   const quietRun = (S, r) => {
-    if (!r || (r.dead && r.dead.length) || r.people) return false;
+    if (!r || (r.dead && r.dead.length)) return false;
     return true;
   };
   const runLine = r => {
@@ -7348,4 +7348,45 @@ ${k >= 0 ? t.slice(k) : t}`; }
     return r;
   };
   const dc = E.decide; E.decide = (S, i) => { const r = dc(S, i); try { merge(S); } catch (e) { } return r; };
+})();
+
+// ===== round 63: nights the Gate held, streaks, game nights and hard weeks go to the log; a wrong call is said out loud; long streaks draw bigger raids
+(() => {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS; if (!E || !EV) return;
+  const first = t => { const s = String(t || '').replace(/\s+/g, ' ').trim(); const m = s.match(/^.{20,170}?[.!?](\s|$)/); return m ? m[0].trim() : s.slice(0, 170); };
+  const NOTE = /^(The Gate has held \d+ times in a row|Tower of Trials|Game night: Tower of Trials|The floor|First there|A lead|New faces|Things falling|.+ joins you)$/;
+  const fold = (S, q) => {
+    if (!q || !EV[q.k]) return false;
+    if (q.k === 'raid') return !(q.p && q.p.breached);
+    if (q.k === 'weekly') return true;
+    if (q.k === 'note') return NOTE.test(String((q.p && q.p.title) || ''));
+    return false;
+  };
+  const sweep = S => {
+    if (!S || !S.queue || S.queue.length < 1) return;
+    const keep = [];
+    for (const q of S.queue) {
+      if (fold(S, q)) {
+        try { const c = EV[q.k].view(S, q.p, E); if (!c || !c.choices || c.choices.length !== 1) { keep.push(q); continue; } E.log(S, q.k === 'raid' ? `The Gate held. ${first(c.text)}` : `${c.title}: ${first(c.text)}`, q.k === 'raid' ? 'good' : ''); if (EV[q.k].pick) EV[q.k].pick(S, q.p, 0, E); } catch (e) { keep.push(q); }
+      } else keep.push(q);
+    }
+    if (keep.length !== S.queue.length) S.queue = keep;
+  };
+  // a death on a run is the first thing on the card
+  if (EV.runreport) { const rv = EV.runreport.view; EV.runreport.view = (S, r) => { const v = rv(S, r); try { if (r && r.dead && r.dead.length) v.title = `${v.title}: ${r.dead.length > 1 ? `${r.dead.slice(0, -1).join(', ')} and ${r.dead[r.dead.length - 1]} did not` : `${r.dead[0]} did not`} come back`; } catch (e) { } return v; }; }
+  // the raid size: a wrong call is said out loud, and a long streak draws a bigger crowd
+  let S2 = null;
+  const pf = E.pickFoes;
+  E.pickFoes = (groups, level, budget, maxN) => {
+    let b = budget;
+    try {
+      if (S2 && (S2.holdRun || 0) >= 10 && !S2.stayed) { b = Math.round(b * 1.1); if (S2.streakSaid !== S2.day) { S2.streakSaid = S2.day; E.log(S2, `Word has got around about a Gate that never falls. ${S2.holdRun} nights in a row. Whatever came tonight came ready for it.`, 'bad'); } }
+      if (S2 && S2.wrongDay != null && S2.day - S2.wrongDay <= 1 && S2.wrongSaid !== S2.wrongDay) { S2.wrongSaid = S2.wrongDay; E.log(S2, 'It was the wrong call. More of them came than anyone had counted, and they came angry.', 'bad'); }
+    } catch (e) { }
+    return pf(groups, level, b, maxN);
+  };
+  const ed = E.endDay; E.endDay = S => { S2 = S; const r = ed(S); try { sweep(S); } catch (e) { } return r; };
+  const dc = E.decide; E.decide = (S, i) => { S2 = S; const r = dc(S, i); try { sweep(S); } catch (e) { } return r; };
+  if (E.Q && E.Q.back) { const qb = E.Q.back; E.Q.back = S => { S2 = S; const r = qb(S); try { sweep(S); } catch (e) { } return r; }; }
+  if (E.Q && E.Q.startRaid) { const sr = E.Q.startRaid; E.Q.startRaid = (S, ...a) => { S2 = S; return sr(S, ...a); }; }
 })();
