@@ -7028,12 +7028,14 @@ ${k >= 0 ? t.slice(k) : t}`; }
         }
         if (S.day < 10) p.star = -1;
         if (p.star < 0) { v.text = p.picks.map(r => { const x = who(S, r.id); return `${x ? x.name : 'Someone'}: ${r.k}.`; }).join(' '); v.choices = ['Good']; return v; }
-        const r = p.picks[p.star], x = who(S, r.id), o = r.opts.slice(0, 2);
+        const r = p.picks[p.star], x = who(S, r.id); let o = r.opts.slice(0, 2);
         const rest = p.picks.filter((_, i) => i !== p.star).map(q => { const y = who(S, q.id); return `${y ? y.name : 'Someone'} learned ${q.k}.`; });
         v.title = `${x.name} has a choice to make`;
         v.text = `${x.name} (Level ${x.level}) can learn one of two things this week. Only one.${rest.length ? `\n\nAlso this week: ${rest.join(' ')}` : ''}`;
         const D = globalThis.SHELTER_DATA, cl = D && D.CLASSES && D.CLASSES[x.cls], pref = x.cls === 'survivor' && D.SKILLS ? Object.values(D.SKILLS).flat().sort((a, b) => E.pool(x, b) - E.pool(x, a)).slice(0, 4) : (cl && cl.pref) || [], job = E.classNameOf ? E.classNameOf(x) : '';
         const fit = k => { const d = String(E.perkDesc(k) || '').toLowerCase(); return pref.slice(0, 4).some(sk => d.includes(sk)); };
+        if (!p.oSel) { const fi = r.opts.findIndex(fit); p.oSel = fi >= 0 ? [r.opts[fi], r.opts.find((k, j) => j !== fi)].filter(Boolean) : o; }
+        o = p.oSel;
         v.text = v.text.replace(`${x.name} (Level ${x.level})`, `${x.name} (${job}, Level ${x.level})`);
         v.choices = o.map(k => `${k}: ${String(E.perkDesc(k) || '').replace(/\.$/, '')}${fit(k) ? ` (fits a ${job})` : ''}`);
       } catch (e) { }
@@ -7041,7 +7043,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     };
     EV.lessons.pick = (S, p, i, E2) => {
       if (p.star == null || p.star < 0) return lp(S, p, 0, E2);
-      p.picks.forEach((r, j) => { const x = who(S, r.id); if (!x || !x.alive) return; const k = j === p.star ? (r.opts[i] || r.opts[0]) : r.k; if (k && !x.perks.includes(k)) x.perks.push(k); });
+      p.picks.forEach((r, j) => { const x = who(S, r.id); if (!x || !x.alive) return; const k = j === p.star ? ((p.oSel || r.opts)[i] || r.opts[0]) : r.k; if (k && !x.perks.includes(k)) x.perks.push(k); });
     };
   }
 
@@ -7050,7 +7052,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     const tv = EV.threat.view, tp = EV.threat.pick;
     const kind = S => { const t = S.threat; return !t ? '' : t.groups.includes('human') ? 'human' : t.groups.includes('machine') ? 'machine' : 'infected'; };
     const recent = S => (S.dblDays || []).filter(d => S.day - d <= 14).length;
-    const fee = (S, base) => base + 6 * (S.payN || 0);
+    const fee = (S, base) => Math.min(35, base + 6 * (S.payN || 0));
     const DEF = { human: 'pay', machine: 'dark', infected: 'barr' };
     const WT = { pay: 'they want paying more than they want a fight. Leave something on the hatch.', dark: 'they hunt by sound and heat. Go dark and they walk past.', barr: 'they come straight at the door. A barricade breaks them.' };
     const isW = (w, t) => (w === 'pay' && /Leave a payment/.test(t)) || (w === 'dark' && /^Lights out/.test(t)) || (w === 'barr' && /^Barricade the Gate/.test(t));
@@ -7071,7 +7073,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
         v.choices = v.choices.map(t => {
           let u = t;
           if (/^Double the watch/.test(t) && n) u = `Double the watch again (they are tired: ${n + 1} times in two weeks, so it helps less)`;
-          if (/Leave a payment on the hatch/.test(t)) u = `${S.res.food < p.fee || S.res.rounds < 10 ? '~' : ''}Leave a payment on the hatch (${p.fee} food, 10 rounds. The price goes up every time)`;
+          if (/Leave a payment on the hatch/.test(t)) u = `${S.res.food < p.fee || S.res.rounds < 10 ? '~' : ''}Leave a payment on the hatch (${p.fee} food, 10 rounds${p.fee < 35 ? '. The price goes up every time' : ''})`;
           if (p.read && isW(p.guess || p.weak, u)) u = `${u} (${p.read} thinks this is it)`;
           return u;
         });
@@ -7084,6 +7086,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     EV.threat.pick = (S, p, i) => {
       const t = String((p.labels || [])[i] || ''), k = kind(S);
       try {
+        if (k && p.weak && (/Leave a payment|^Lights out|^Barricade the Gate/.test(t)) && !isW(p.weak, t)) S.wrongDay = S.day;
         if (k && /^Double the watch/.test(t)) { S.dblTired = recent(S); S.dblDays = (S.dblDays || []).filter(d => S.day - d <= 14).concat([S.day]); }
         if (k && /Leave a payment on the hatch/.test(t)) {
           if (S.res.food < p.fee || S.res.rounds < 10) return E.log(S, 'There is not enough to pay them. They are coming anyway.', 'bad');
@@ -7107,6 +7110,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
       try {
         if (S1 && S1.barrStrong != null && S1.day - S1.barrStrong <= 1) b = Math.max(2, Math.round(b * .78));
         if (S1 && S1.reinfOn && S1.dblTired) b = Math.round(b * (1 + .06 * Math.min(2, S1.dblTired)));
+        if (S1 && S1.wrongDay != null && S1.day - S1.wrongDay <= 1) b = Math.round(b * 1.4);
         if (S1 && S1.tollRaid != null && S1.day - S1.tollRaid <= 1 && (groups || []).includes('human')) b = Math.round(b * 1.3);
       } catch (e) { }
       return pf(groups, level, b, maxN);
@@ -7137,7 +7141,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
   // ---------- 6. a goal for the year (round 60: no Grow while sealed, a second goal after a win, failure hurts, a real reward)
   const GOALS = [
     { k: 'grow', t: 'Grow: 30 people living here', n: 30, dyn: S => Math.max(15, Math.min(40, E.humans(S).filter(o => o.alive).length + 10)), v: S => E.humans(S).filter(o => o.alive).length, u: 'people', end: 'They set out to grow the shelter, and they did.' },
-    { k: 'store', t: 'Stockpile: 250 food and 250 water', n: 250, dyn: S => Math.max(150, Math.min(400, Math.round((Math.min(S.res.food, S.res.water) + 60) / 10) * 10)), v: S => Math.min(S.res.food, S.res.water), u: 'food and water', end: 'They set out to fill the storeroom to the ceiling, and they did.' },
+    { k: 'store', t: 'Stockpile: 250 food and 250 water', n: 250, dyn: S => { const c = E.storeCaps ? E.storeCaps(S) : { food: 400 }, keep = Math.floor(c.food * (S.rooms.some(r => r.type === 'cold' && !r.broken) ? .8 : .65)) - 5; return Math.max(60, Math.min(keep, 400, Math.round((Math.min(S.res.food, S.res.water) + 60) / 10) * 10)); }, v: S => Math.min(S.res.food, S.res.water), u: 'food and water', end: 'They set out to fill the storeroom to the ceiling, and they did.' },
     { k: 'arms', t: 'Armory: 300 rounds', n: 300, dyn: S => Math.max(150, Math.min(450, Math.round((S.res.rounds + 120) / 10) * 10)), v: S => S.res.rounds, u: 'rounds', end: 'They set out to build an armory, and the rounds boxes went to the ceiling.' },
   ];
   const gtxt = (S, g, n) => { const v = n != null ? n : g.dyn ? g.dyn(S) : g.n; return g.k === 'grow' ? `Grow: ${v} people living here` : g.k === 'store' ? `Stockpile: ${v} food and ${v} water` : `Armory: ${v} rounds`; };
@@ -7170,11 +7174,12 @@ ${k >= 0 ? t.slice(k) : t}`; }
   // ---------- 7. the last week
   const best = (S, sk) => home(S).filter(o => !o.damned).sort((a, b) => E.pool(b, sk) - E.pool(a, sk));
   EV.lw_feast = {
-    view: S => ({ title: 'One week left', text: 'Seven days. Everyone is counting now, out loud, at breakfast. Somebody suggests opening the last good crates and eating like people again.', art: {}, choices: [`${S.res.food < 20 ? '~' : ''}Open the last crates for a feast (20 food; everyone's stress drops)`, 'Ration to the very end'] }),
+    view: S => ({ title: 'One week left', text: 'Seven days. Everyone is counting now, out loud, at breakfast. Somebody suggests opening the last good crates and eating like people again. Somebody else says: keep it, and whoever stands the last watch goes up there fed.', art: {}, choices: [`${S.res.food < 20 ? '~' : ''}Open the last crates for a feast (20 food; everyone's stress drops)`, 'Ration to the very end (the last watch gets a better chance)'] }),
     pick: (S, p, i) => { S.lw = S.lw || {}; if (i === 0 && S.res.food >= 20) { S.res.food -= 20; home(S).forEach(o => { o.stress = Math.max(0, (o.stress || 0) - 2); }); S.lw.feast = 1; return E.log(S, 'The feast went on until the generator dimmed. Somebody found a guitar.', 'good'); } S.lw.feast = 0; E.log(S, 'Rations to the end. Nobody argued.', ''); },
   };
+  const watchP = (S, x) => Math.min(.85, Math.min(.75, .3 + .04 * Math.max(E.pool(x, 'melee'), E.pool(x, 'ranged'))) + ((S.lw && S.lw.feast === 0) ? .15 : 0));
   EV.lw_watch = {
-    view: (S, p) => { if (!p.ids) p.ids = best(S, 'melee').slice(0, 3).map(o => o.id); const xs = p.ids.map(id => S.people.find(o => o.id === id)).filter(Boolean); return { title: 'Who stands the last watch?', text: 'Four nights left. Somebody has to be at the Gate when it ends, whatever it is. Everyone looks at the same few people.', art: {}, choices: xs.length ? xs.map(x => `${x.name}`) : ['Everyone takes a turn'] }; },
+    view: (S, p) => { if (!p.ids) p.ids = best(S, 'melee').slice(0, 3).map(o => o.id); const odds = x => Math.round(10 * watchP(S, x)); const xs = p.ids.map(id => S.people.find(o => o.id === id)).filter(Boolean); return { title: 'Who stands the last watch?', text: 'Four nights left. Somebody has to be at the Gate when it ends, whatever it is. Everyone looks at the same few people.', art: {}, choices: xs.length ? xs.map(x => `${x.name} (about ${odds(x)} in 10 to hold it alone)`) : ['Everyone takes a turn'] }; },
     pick: (S, p, i) => { S.lw = S.lw || {}; const x = S.people.find(o => o.id === (p.ids || [])[i]); if (x) { S.lw.watch = x.name; x.stress = Math.max(0, (x.stress || 0) - 1); E.log(S, `${x.name} will stand the last watch.`, 'good'); } else S.lw.watch = ''; },
   };
   EV.lw_night = {
@@ -7185,7 +7190,7 @@ ${k >= 0 ? t.slice(k) : t}`; }
     if (S.over || S.lastNight != null) return;
     const q = k => { if (!S.queue.some(x => x.k === k)) S.queue.push({ k, p: {} }); };
     if (S.day === 358) q('lw_feast'); if (S.day === 361 && home(S).length) q('lw_watch');
-    if (S.day === 364 && S.lw && S.lw.watch && S.lw.held == null) { const x = home(S).find(o => o.name === S.lw.watch); if (x) { const pl = Math.max(E.pool(x, 'melee'), E.pool(x, 'ranged')); S.lw.held = Math.random() < Math.min(.75, .3 + .04 * pl) ? 1 : 0; if (S.lw.held) E.log(S, `${x.name} stood the last watch. Something came up the road in the dark, and ${x.name} sent it back.`, 'good'); else if (Math.random() < .5 && home(S).length > 3) { S.lw.died = x.name; E.kill(S, x, 'Held the Gate alone on the last watch.'); E.say(S, `${x.name} held the Gate`, `Something came up the road in the dark on the last watch. ${x.name} did not call for help. ${x.name} held it until it went away, and then sat down against the Gate and did not get up.`); } else { E.addStress(S, x, 2); E.log(S, `${x.name} stood the last watch. Something got past for a minute before ${x.name} drove it out. ${x.name} won't talk about it.`, 'bad'); } } }
+    if (S.day === 364 && S.lw && S.lw.watch && S.lw.held == null) { const x = home(S).find(o => o.name === S.lw.watch); if (x) { S.lw.held = Math.random() < watchP(S, x) ? 1 : 0; if (S.lw.held) E.log(S, `${x.name} stood the last watch. Something came up the road in the dark, and ${x.name} sent it back.`, 'good'); else if (Math.random() < .5 && home(S).length > 3) { S.lw.died = x.name; E.kill(S, x, 'Held the Gate alone on the last watch.'); E.say(S, `${x.name} held the Gate`, `Something came up the road in the dark on the last watch. ${x.name} did not call for help. ${x.name} held it until it went away, and then sat down against the Gate and did not get up.`); } else { E.addStress(S, x, 2); E.log(S, `${x.name} stood the last watch. Something got past for a minute before ${x.name} drove it out. ${x.name} won't talk about it.`, 'bad'); } } }
   };
   const lwLines = S => {
     const L = [], w = S.lw || {};
@@ -7225,7 +7230,6 @@ ${k >= 0 ? t.slice(k) : t}`; }
   // a run report pops up only when something happened: a fight lost or fled, a death, people found, or a first visit
   const quietRun = (S, r) => {
     if (!r || (r.dead && r.dead.length) || r.people) return false;
-    if ((r.fights || []).some(f => !f.won)) return false;
     return true;
   };
   const runLine = r => {
@@ -7315,4 +7319,33 @@ ${k >= 0 ? t.slice(k) : t}`; }
     } catch (e) { }
     return r;
   };
+})();
+
+// ===== round 62: one card for a night's dead on the Wall, a line of life on empty days
+(() => {
+  const E = globalThis.ShelterEngine, EV = globalThis.SHELTER_EVENTS; if (!E || !EV) return;
+  const WALL = /^([A-Z][\w'-]*), \d+ days$/;
+  const merge = S => {
+    if (!S.queue) return;
+    const ws = S.queue.filter(q => q && q.k === 'note' && q.p && WALL.test(String(q.p.title || '')));
+    if (ws.length < 2) return;
+    const names = ws.map(q => String(q.p.title).match(WALL)[1]);
+    const text = ws.map(q => `${q.p.title}. ${String(q.p.text || '').split('\n')[0].slice(0, 160)}`).join('\n\n');
+    const i = S.queue.indexOf(ws[0]);
+    S.queue = S.queue.filter(q => !ws.includes(q));
+    S.queue.splice(Math.min(i, S.queue.length), 0, { k: 'note', p: { title: `On the Wall: ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`, text, art: ws[0].p.art } });
+  };
+  const FLAV = ['Somebody fixed the squeak in the ladder. Nobody noticed until it was gone.', 'Cards in the Common Room until the lamp ran low. Somebody cheated. Everybody knew.', 'A kid drew the sun on the wall of the corridor, yellow, too big.', 'The rain sounded different tonight. Softer. Nobody trusts it.', 'Somebody cut somebody\'s hair with the kitchen scissors. It was not good. It was fine.', 'Two people argued about a song for an hour, then sang it together.', 'The generator coughed at midnight and everybody woke up and lay there listening.', 'Somebody found a jar of honey at the back of a shelf. It went round twice.', 'A long quiet day. Somebody said it was the best one in weeks.', 'The dogs got into the laundry. The laundry lost.', 'Somebody started teaching the others to knit. Three scarves, all different lengths.', 'An old radio played static all evening. People sat near it anyway.'];
+  const ed = E.endDay;
+  E.endDay = S => {
+    const d0 = S.day, r = ed(S);
+    try {
+      if (S.day !== d0 && !S.over) {
+        merge(S);
+        if (!S.queue.length && S.day < 362) { S.flavI = ((S.flavI ?? Math.floor(Math.random() * FLAV.length)) + 5) % FLAV.length; E.log(S, FLAV[S.flavI], ''); }
+      }
+    } catch (e) { }
+    return r;
+  };
+  const dc = E.decide; E.decide = (S, i) => { const r = dc(S, i); try { merge(S); } catch (e) { } return r; };
 })();
