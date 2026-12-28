@@ -101,7 +101,7 @@
   }
   // which button it presses on a story card
   function choose(S, c) {
-    const k = c.key;
+    if (!c) return 0; const k = c.key;
     if (k === 'sick') { const x = S.people.find(o => o.id === S.queue[0].p.id), d = x && x.ill && E.ILL[x.ill.k]; if (!d) return 2; if (d.bact && (E.items(S).antibiotics || 0) > 0) return 0; if (S.res.meds >= 4) return 1; return d.spread && E.cells(S) > E.sealed(S).length ? 3 : 2; }
     if (k === 'lawprompt') return c.choices[0].includes('Half rations') || false ? 0 : 1;
     if (k === 'mercenary') return E.humans(S).length < E.bedsOf(S) ? 0 : 1;
@@ -121,7 +121,7 @@
     if (k === 'crime_accuse') return Math.floor(Math.random() * Math.max(1, c.choices.length - 1));
     if (k === 'crime_minv' || k === 'crime_tclue' || k === 'crime_again') { const cc = k === 'crime_tclue' ? S.thiefArc : S.murder; const n = cc ? cc.sus.filter(id => S.people.some(o => o.id === id && o.alive)).length : 9; return n <= 2 ? c.choices.length - 1 : 0; }
     if (k === 'girlroad') { const o = S.queue[0].p.opt || []; let bi = 0, bv = -99; o.forEach((x, i) => { const w = S.people.find(q => q.id === x[1]); const v = w ? E.pool(w, x[2]) + x[4] - x[3] : -99; if (v > bv) { bv = v; bi = i; } }); return bi; }
-    if (k === 'threat') { const ch = c.choices || [], f = re => ch.findIndex(t => re.test(t) && !/^~/.test(t)), p = S.queue[0].p; let j = -1; if (p.human && S.res.food > 80) j = f(/payment/); else if (/^Machines/.test(c.title || '')) j = f(/^Lights out/); else if (!p.human && S.res.scrap >= 20) j = f(/^Barricade the Gate/); return j >= 0 ? j : 0; }
+    if (k === 'threat') { const ch = c.choices || [], j = ch.findIndex(t => /thinks this is it/.test(t) && !/^~/.test(t)); return j >= 0 ? j : 0; }
     if (k === 'gatecomer') { const p = S.queue[0].p; if (p.step === 0) return 0; const bad = (p.look >= 1 && p.mimic) || (p.med >= 1 && (p.mimic || p.hiddenDmd)); const ix = t => (p.opts || []).findIndex(o => o[0] === t); return bad ? (ix('iso') >= 0 && !p.mimic ? ix('iso') : ix('away')) : ix('in') >= 0 ? ix('in') : ix('away'); }
     if (k === 'signal' || k === 'gatecomer' || k === 'found_survivors') return E.humans(S).length < E.bedsOf(S) ? 0 : 1;
     if (k === 'quest') return 1;
@@ -138,7 +138,7 @@
     if (k === 'refugees') return !E.roomFor(S) ? 2 : E.humans(S).length + 2 <= E.bedsOf(S) && S.res.food > E.needs(S).food * 10 ? 0 : E.humans(S).length < E.bedsOf(S) ? 1 : 2;
     if (k === 'exodus') return S.res.food >= 6 ? 0 : 2;
     if (k === 'faction') { const n = (S.queue[0].p.ids || []).length; return E.home(S).length - n >= n * 2.5 ? 0 : E.home(S).length - n >= n * 1.5 ? 2 : 1; }
-    if (k === 'toll') return S.res.rounds > 40 ? 0 : 1;
+    if (k === 'toll') return /wants more/.test(c.title || '') ? 1 : S.res.rounds > 40 ? 0 : 1;
     return 0;
   }
   globalThis.ShelterBot = { plan, choose, questStep };
